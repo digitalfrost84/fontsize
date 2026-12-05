@@ -612,7 +612,20 @@
     const anchor = xc > W * 0.7 ? "end" : xc < W * 0.3 ? "start" : "middle";
     out += `<text x="${xc}" y="13" text-anchor="${anchor}" font-size="11" font-weight="600" fill="var(--signal-ink)">${curLabel}</text>`;
 
+    // Hover read-out (drawn last so it sits on top; positioned by bindEnsembleHover)
+    out += `<g id="ens-hover" style="display:none" pointer-events="none">
+      <line id="ens-hover-line" y1="${zoneTop - 4}" y2="${top + rows.length * rowH - 4}" stroke="var(--ink)" stroke-width="1" stroke-dasharray="3 3" opacity="0.7" />
+      <rect id="ens-hover-bg" y="${top + rows.length * rowH - 2}" height="20" rx="3" fill="var(--bg-surface)" stroke="var(--border)" />
+      <text id="ens-hover-text" y="${top + rows.length * rowH + 12}" font-family="Consolas, monospace" font-size="11" fill="var(--ink)"></text>
+    </g>`;
     svg.innerHTML = out;
+    svg._ens = {
+      lo, hi, padL, barW, W,
+      pxPerPt: res.font_css_px / res.pt_ui,
+      devPerPt: res.font_dev_px / res.pt_ui,
+      zones: zones.map((z) => ({ a: z.a, b: z.b, label: z.label })),
+    };
+    bindEnsembleHover(svg, de);
 
     // Consensus summary (like the spread of weather models)
     const allMin = Math.max(...rows.map((r) => pt(r.min)));
@@ -643,6 +656,37 @@
           + row("Per standard:",
             item("sw-fail", "below the minimum") + item("sw-min", "minimum met") + item("sw-band", "in the comfort range") + item("sw-pref", "preferred by the standard") + item("sw-cur", "orange line: " + curWord));
     }
+  }
+
+  // Mouse/touch over the norms chart: show pt, CSS px and panel px at that position.
+  function bindEnsembleHover(svg, de) {
+    if (svg.dataset.hoverBound) { svg._hoverDe = de; return; }
+    svg.dataset.hoverBound = "1";
+    svg._hoverDe = de;
+    const hide = () => { const g = svg.querySelector("#ens-hover"); if (g) g.style.display = "none"; };
+    const move = (ev) => {
+      const e = svg._ens, g = svg.querySelector("#ens-hover");
+      if (!e || !g) return;
+      const ctm = svg.getScreenCTM();
+      if (!ctm) return;
+      const pnt = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(ctm.inverse());
+      if (pnt.x < e.padL || pnt.x > e.padL + e.barW) { hide(); return; }
+      const ptv = e.lo + ((pnt.x - e.padL) / e.barW) * (e.hi - e.lo);
+      const z = e.zones.find((zz) => ptv >= zz.a && ptv < zz.b);
+      const tier = z && z.label ? ` · ${z.label}` : (z ? (svg._hoverDe ? " · zu klein" : " · too small") : "");
+      const txt = `${fmt(ptv, 1)} pt · ${fmt(ptv * e.pxPerPt, 1)} CSS px${Math.abs(e.devPerPt - e.pxPerPt) > 0.01 ? ` · ${fmt(ptv * e.devPerPt, 1)} ${svg._hoverDe ? "Panel-px" : "panel px"}` : ""}${tier}`;
+      const t = svg.querySelector("#ens-hover-text"), bg = svg.querySelector("#ens-hover-bg"), ln = svg.querySelector("#ens-hover-line");
+      g.style.display = "";
+      t.textContent = txt;
+      ln.setAttribute("x1", pnt.x); ln.setAttribute("x2", pnt.x);
+      const w = t.getComputedTextLength() + 12;
+      const bx = Math.min(e.W - w - 2, Math.max(2, pnt.x - w / 2));
+      bg.setAttribute("x", bx); bg.setAttribute("width", w);
+      t.setAttribute("x", bx + 6);
+    };
+    svg.addEventListener("pointermove", move);
+    svg.addEventListener("pointerdown", move);
+    svg.addEventListener("pointerleave", hide);
   }
 
   function renderAudit(evaluations) {
