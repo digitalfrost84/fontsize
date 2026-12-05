@@ -515,6 +515,21 @@ input[type="range"]::-webkit-slider-thumb:hover {
   font-variant-numeric: tabular-nums;
 }
 
+.ensemble-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+.ensemble-legend .lg { display: inline-flex; align-items: center; gap: 6px; }
+.ensemble-legend .sw { display: inline-block; width: 18px; height: 9px; border-radius: 1px; }
+.ensemble-legend .sw-fail { background: var(--fail-bg); outline: 1px solid var(--border); }
+.ensemble-legend .sw-min { background: color-mix(in srgb, var(--ok) 20%, transparent); outline: 1px solid var(--border); }
+.ensemble-legend .sw-band { background: color-mix(in srgb, var(--ok) 60%, transparent); }
+.ensemble-legend .sw-cur { width: 3px; height: 13px; background: var(--signal); }
+
 .ensemble-summary {
   margin: 6px 0 12px;
   font-size: 13px;

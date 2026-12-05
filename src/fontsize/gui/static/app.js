@@ -457,12 +457,10 @@
     // Required x-height angles (DIN includes K_LV via the backend evaluation).
     const dinBody = ev("din1450_body") ? ev("din1450_body").required_arcmin : 13.0;
     const H = (arc) => arc * xOverCap; // cap-height arcmin -> x-height arcmin
-    // Recommended body size (pt) from the recommend bundle -> x-height arcmin here.
-    const recBodyArc = state.recBodyPt ? state.recBodyPt * (res.x_angle_arcmin / res.pt_ui) : null;
     const rows = [
-      { name: "DIN 1450", ref: de ? "x-Höhe" : "x-height", min: dinBody,
-        band: [recBodyArc && recBodyArc > dinBody ? recBodyArc : dinBody, null],
-        minLabel: de ? "Lesetext" : "body", bandLabel: de ? "empfohlen" : "recommended" },
+      // DIN 1450 defines only a minimum (no comfort band of its own).
+      { name: "DIN 1450", ref: de ? "x-Höhe" : "x-height", min: dinBody, band: null,
+        minLabel: de ? "Lesetext" : "body", bandLabel: null },
       { name: "ISO 9241-303", ref: de ? "Versalhöhe" : "cap height", min: H(16), band: [H(20), H(22)],
         minLabel: "16′ H", bandLabel: "20–22′ H" },
       { name: "ANSI/HFES 100", ref: de ? "Versalhöhe" : "cap height", min: H(16), band: [H(22), H(30)],
@@ -476,7 +474,7 @@
     const pt = (arc) => arc * ptPerArc;
     const cur = res.pt_ui;
     const allPts = [cur];
-    rows.forEach((r) => { allPts.push(pt(r.min), pt(r.band[0])); if (r.band[1]) allPts.push(pt(r.band[1])); });
+    rows.forEach((r) => { allPts.push(pt(r.min)); if (r.band) { allPts.push(pt(r.band[0])); if (r.band[1]) allPts.push(pt(r.band[1])); } });
     const span = Math.max(...allPts) - Math.min(...allPts);
     const step = span > 24 ? 4 : span > 12 ? 2 : 1;
     const lo = Math.max(0, Math.floor((Math.min(...allPts) - span * 0.15) / step) * step);
@@ -505,19 +503,21 @@
     out += `<text x="${xEnd}" y="${Hsvg - 1}" text-anchor="end" font-size="9.5" fill="var(--ink-subtle)">pt (UI)</text>`;
 
     let minOk = 0, bandOk = 0;
+    const bandRows = rows.filter((r) => r.band).length;
     rows.forEach((r, i) => {
       const y0 = top + i * rowH;
       const by = y0 + barOff;
       const xMin = X(pt(r.min));
-      const xB0 = X(pt(r.band[0]));
-      const xB1 = r.band[1] ? X(pt(r.band[1])) : xEnd;
+      const xB0 = r.band ? X(pt(r.band[0])) : null;
+      const xB1 = r.band ? (r.band[1] ? X(pt(r.band[1])) : xEnd) : null;
       const minMet = cur >= pt(r.min) * 0.995;
-      const bandMet = cur >= pt(r.band[0]) * 0.995;
+      // Rows without their own comfort band: meeting the minimum is all the norm asks.
+      const bandMet = r.band ? cur >= pt(r.band[0]) * 0.995 : minMet;
       if (minMet) minOk++;
-      if (bandMet) bandOk++;
+      if (r.band && bandMet) bandOk++;
       const status = bandMet ? "ok" : minMet ? "warn" : "fail";
       const statusText = bandMet
-        ? (de ? "empfohlen ✓" : "recommended ✓")
+        ? (r.band ? (de ? "Komfort ✓" : "comfort ✓") : (de ? "erfüllt ✓" : "met ✓"))
         : minMet ? (de ? "Minimum ✓" : "minimum ✓") : (de ? "zu klein" : "too small");
 
       // Label
@@ -529,8 +529,8 @@
       }
       // Zones
       out += `<rect x="${padL}" y="${by}" width="${Math.max(0, xMin - padL)}" height="${barH}" fill="var(--fail-bg)" />`;
-      out += `<rect x="${xMin}" y="${by}" width="${Math.max(0, xEnd - xMin)}" height="${barH}" fill="var(--ok-bg)" opacity="0.6" />`;
-      out += `<rect x="${xB0}" y="${by}" width="${Math.max(2, xB1 - xB0)}" height="${barH}" fill="var(--ok)" opacity="0.45" />`;
+      out += `<rect x="${xMin}" y="${by}" width="${Math.max(0, xEnd - xMin)}" height="${barH}" fill="var(--ok)" opacity="0.2" />`;
+      if (r.band) out += `<rect x="${xB0}" y="${by}" width="${Math.max(2, xB1 - xB0)}" height="${barH}" fill="var(--ok)" opacity="0.6" />`;
       out += `<line x1="${xMin}" y1="${by - 3}" x2="${xMin}" y2="${by + barH + 3}" stroke="var(--ink-muted)" stroke-width="1.5" />`;
       // Current-size dot on this row
       out += `<circle cx="${X(cur)}" cy="${by + barH / 2}" r="4.5" fill="var(--${status === "warn" ? "warn" : status})" stroke="var(--bg-surface)" stroke-width="1.5" />`;
@@ -538,7 +538,7 @@
       if (!compact) {
         const t1 = `${fmt(pt(r.min), 1)}`;
         out += `<text x="${xMin}" y="${by + barH + 12}" text-anchor="middle" font-family="Consolas, monospace" font-size="9" fill="var(--ink-subtle)">${t1}</text>`;
-        if (r.bandLabel) {
+        if (r.band && r.bandLabel) {
           const bx = r.band[1] ? (xB0 + xB1) / 2 : xB0 + 4;
           out += `<text x="${bx}" y="${by - 3}" text-anchor="${r.band[1] ? "middle" : "start"}" font-size="9" fill="var(--ok)">${r.bandLabel}</text>`;
         }
@@ -548,7 +548,8 @@
     // Current size line across all rows
     const xc = X(cur);
     out += `<line x1="${xc}" y1="${top - 8}" x2="${xc}" y2="${top + rows.length * rowH - 4}" stroke="var(--signal)" stroke-width="2" />`;
-    const curLabel = `${de ? "Deine Größe" : "Your size"}: ${fmt(cur, 1)} pt`;
+    const curWord = state.mode === "recommend" ? (de ? "Empfehlung" : "Recommended") : (de ? "Deine Größe" : "Your size");
+    const curLabel = `${curWord}: ${fmt(cur, 1)} pt`;
     const anchor = xc > W * 0.7 ? "end" : xc < W * 0.3 ? "start" : "middle";
     out += `<text x="${xc}" y="${top - 12}" text-anchor="${anchor}" font-size="11" font-weight="600" fill="var(--signal-ink)">${curLabel}</text>`;
 
@@ -556,12 +557,19 @@
 
     // Consensus summary (like the spread of weather models)
     const allMin = Math.max(...rows.map((r) => pt(r.min)));
-    const allBand = Math.max(...rows.map((r) => pt(r.band[0])));
+    const allBand = Math.max(...rows.filter((r) => r.band).map((r) => pt(r.band[0])));
     const sum = $("ensemble-summary");
     if (sum) {
       sum.textContent = de
-        ? `Fließtext-Normen: Mindestwert bei ${minOk} von ${rows.length} erfüllt, Empfehlung bei ${bandOk} von ${rows.length}. Alle Mindestwerte ab ${fmt(allMin, 1)} pt, alle Empfehlungen ab ${fmt(allBand, 1)} pt.`
-        : `Body-text standards: minimum met by ${minOk} of ${rows.length}, recommendation by ${bandOk} of ${rows.length}. All minimums from ${fmt(allMin, 1)} pt, all recommendations from ${fmt(allBand, 1)} pt.`;
+        ? `Mindestwert bei ${minOk} von ${rows.length} Normen erfüllt, Komfortbereich bei ${bandOk} von ${bandRows}. Alle Mindestwerte ab ${fmt(allMin, 1)} pt, alle Komfortbereiche ab ${fmt(allBand, 1)} pt.`
+        : `Minimum met for ${minOk} of ${rows.length} standards, comfort range for ${bandOk} of ${bandRows}. All minimums from ${fmt(allMin, 1)} pt, all comfort ranges from ${fmt(allBand, 1)} pt.`;
+    }
+    const leg = $("ensemble-legend");
+    if (leg) {
+      const item = (cls, txt) => `<span class="lg"><i class="sw ${cls}"></i>${txt}</span>`;
+      leg.innerHTML = de
+        ? item("sw-fail", "unter dem Mindestwert der Norm") + item("sw-min", "Mindestwert erfüllt") + item("sw-band", "Komfort-/Empfehlungsbereich der Norm") + item("sw-cur", "orange Linie: " + curWord)
+        : item("sw-fail", "below the standard's minimum") + item("sw-min", "minimum met") + item("sw-band", "the standard's comfort/recommended range") + item("sw-cur", "orange line: " + curWord);
     }
   }
 
