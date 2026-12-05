@@ -398,7 +398,6 @@
       const curBand = sp ? (reader ? sp.res : sp.rec) : null;
       if (role === state.activeRole) activeSpread = curBand;
 
-      $(`t-card-${role}-kind`).textContent = tr(reader ? "tier_reserve" : "tier_rec");
       const ptEl = $(`rec-${role}-pt`);
       ptEl.classList.toggle("is-range", isTypical && Boolean(curBand));
 
