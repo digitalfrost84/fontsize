@@ -6,7 +6,7 @@ from typing import Dict
 
 TRANSLATIONS: Dict[str, Dict[str, str]] = {
     "de": {
-        "app_title": "Schriftgrößen-Instrument",
+        "app_title": "Schriftgrößenrechner",
         "app_subtitle": "Optimale Schriftgrößen für dein Setup · DIN 1450, ISO 9241-303, ANSI/HFES 100",
         "mode_recommend": "Empfehlung",
         "mode_calc": "Berechnen",
@@ -60,7 +60,8 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "tier_reserve_short": "Reserve",
         "card_active_hint": "Klicke auf eine Karte, um sie unten 1:1 zu sehen",
         # Check mode verdict
-        "check_heading": "Prüfung deiner aktuellen Schriftgröße",
+        "check_heading": "Deine Schriftgröße prüfen",
+        "check_size_hint": "Aktuelle Größe und Einheit wählen — Vorschau und Normen-Abgleich aktualisieren sich live.",
         "check_verdict_pass": "Gut lesbar — erfüllt DIN 1450 Lesetext und ISO 9241-303.",
         "check_verdict_small_body": "Zu klein für längeren Fließtext — reicht eher nur für Kleintext/UI.",
         "check_verdict_too_small": "Deutlich zu klein — unterschreitet kritische Lesegrenzen.",
@@ -165,9 +166,10 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "theme_auto_title": "System-Design automatisch übernehmen",
         "theme_light_title": "Heller Modus",
         "theme_dark_title": "Dunkler Modus",
+        "footer_local": "Berechnung & TTF/OTF-Analyse laufen vollständig lokal im Browser.",
     },
     "en": {
-        "app_title": "Font Size Instrument",
+        "app_title": "Font Size Calculator",
         "app_subtitle": "Optimal Font Sizes for Your Setup · DIN 1450, ISO 9241-303, ANSI/HFES 100",
         "mode_recommend": "Recommend",
         "mode_calc": "Calculate",
@@ -221,7 +223,8 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "tier_reserve_short": "Reserve",
         "card_active_hint": "Click any card to inspect it 1:1 below",
         # Check mode verdict
-        "check_heading": "Audit of Your Current Font Size",
+        "check_heading": "Check Your Font Size",
+        "check_size_hint": "Enter your current size and unit — preview and standards audit update live.",
         "check_verdict_pass": "Well legible — meets DIN 1450 Body Text and ISO 9241-303.",
         "check_verdict_small_body": "Small for continuous reading — better suited for UI labels/captions.",
         "check_verdict_too_small": "Significantly too small — falls below critical reading thresholds.",
@@ -326,6 +329,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "theme_auto_title": "Follow system theme automatically",
         "theme_light_title": "Light mode",
         "theme_dark_title": "Dark mode",
+        "footer_local": "All calculations & TTF/OTF inspection run locally in your browser.",
     },
 }
 

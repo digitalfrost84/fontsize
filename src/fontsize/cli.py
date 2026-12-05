@@ -314,7 +314,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_fonts.add_argument("--json", action="store_true", dest="as_json", help="Output JSON")
 
     # gui
-    p_gui = sub.add_parser("gui", help="Launch the WebView2 desktop GUI")
+    p_gui = sub.add_parser("gui", help="Launch the WebView2 desktop GUI (or local web app with --web)")
     p_gui.add_argument("--web", action="store_true", help="Open in default web browser instead of WebView2 window")
     p_gui.add_argument("--port", type=int, default=0, help="Port for --web mode (default: random free port)")
 

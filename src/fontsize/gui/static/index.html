@@ -3,7 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Schriftgrößen-Instrument · DIN 1450 / ISO 9241-303</title>
+  <title>Schriftgrößenrechner · DIN 1450 &amp; ISO 9241-303</title>
+  <meta name="description" content="Ergonomischer Schriftgrößenrechner nach DIN 1450, ISO 9241-303, ANSI/HFES 100 und Legge &amp; Bigelow — mit 1:1-Vorschau, Sehwinkel-Geometrie und Normenvergleich." />
+  <meta property="og:title" content="Schriftgrößenrechner · DIN 1450 &amp; ISO 9241-303" />
+  <meta property="og:description" content="Optimale Schriftgrößen für Monitor, Sitzabstand und Schriftart berechnen oder bestehende Größen gegen DIN 1450, ISO 9241-303 und ANSI/HFES 100 prüfen." />
+  <meta property="og:type" content="website" />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <script>
     (() => {
       const saved = localStorage.getItem("fontsize-theme") || "auto";
@@ -16,12 +21,11 @@
 </head>
 <body>
   <div class="instrument">
-    <!-- TOP BAR -->
+    <!-- Top Bar -->
     <header class="topbar">
       <div class="brand">
-        <span class="brand-dot" aria-hidden="true"></span>
         <div>
-          <h1 id="t-app-title">Schriftgrößen-Instrument</h1>
+          <h1 id="t-app-title">Schriftgrößenrechner</h1>
           <p id="t-app-subtitle" class="subtitle">Optimale Schriftgrößen für dein Setup · DIN 1450, ISO 9241-303, ANSI/HFES 100</p>
         </div>
       </div>
@@ -35,8 +39,24 @@
 
         <div class="segmented theme-switch" role="group" aria-label="Theme">
           <button type="button" class="seg-btn active" data-theme-pref="auto" id="btn-theme-auto" title="System-Design automatisch übernehmen">Auto</button>
-          <button type="button" class="seg-btn" data-theme-pref="light" id="btn-theme-light" title="Heller Modus" aria-label="Light">☀</button>
-          <button type="button" class="seg-btn" data-theme-pref="dark" id="btn-theme-dark" title="Dunkler Modus" aria-label="Dark">☾</button>
+          <button type="button" class="seg-btn seg-icon" data-theme-pref="light" id="btn-theme-light" title="Heller Modus" aria-label="Light">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+              <circle cx="8" cy="8" r="3.2" />
+              <line x1="8" y1="1.5" x2="8" y2="3" />
+              <line x1="8" y1="13" x2="8" y2="14.5" />
+              <line x1="1.5" y1="8" x2="3" y2="8" />
+              <line x1="13" y1="8" x2="14.5" y2="8" />
+              <line x1="3.4" y1="3.4" x2="4.5" y2="4.5" />
+              <line x1="11.5" y1="11.5" x2="12.6" y2="12.6" />
+              <line x1="12.6" y1="3.4" x2="11.5" y2="4.5" />
+              <line x1="4.5" y1="11.5" x2="3.4" y2="12.6" />
+            </svg>
+          </button>
+          <button type="button" class="seg-btn seg-icon" data-theme-pref="dark" id="btn-theme-dark" title="Dunkler Modus" aria-label="Dark">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M13.2 9.8A5.6 5.6 0 0 1 6.2 2.8a5.6 5.6 0 1 0 7 7Z" />
+            </svg>
+          </button>
         </div>
 
         <div class="segmented lang-switch" role="group" aria-label="Language">
@@ -46,11 +66,11 @@
       </div>
     </header>
 
-    <!-- MAIN TWO-COLUMN LAYOUT -->
+    <!-- Main Two-Column Layout -->
     <main class="workspace">
       <!-- Setup Panel -->
       <aside class="control-panel">
-        <!-- STEP 1: MY MONITOR -->
+        <!-- Step 1: Monitor -->
         <section class="panel-group">
           <div class="group-header">
             <span class="group-index">01</span>
@@ -91,7 +111,7 @@
             </label>
           </div>
 
-          <label class="field">
+          <div class="field">
             <span class="field-label" id="t-label-scale">Windows / OS-Skalierung</span>
             <div class="segmented segmented-scale" id="scale-group">
               <button type="button" class="seg-btn active" data-scale="1">100%</button>
@@ -100,10 +120,10 @@
               <button type="button" class="seg-btn" data-scale="1.75">175%</button>
               <button type="button" class="seg-btn" data-scale="2">200%</button>
             </div>
-          </label>
+          </div>
         </section>
 
-        <!-- STEP 2: VIEWING DISTANCE -->
+        <!-- Step 2: Viewing Distance -->
         <section class="panel-group">
           <div class="group-header">
             <span class="group-index">02</span>
@@ -129,7 +149,7 @@
           </div>
         </section>
 
-        <!-- STEP 3: TYPEFACE -->
+        <!-- Step 3: Typeface -->
         <section class="panel-group">
           <div class="group-header">
             <span class="group-index">03</span>
@@ -140,31 +160,7 @@
           <div class="font-row">
             <select id="input-font"></select>
             <button type="button" class="btn-outline" id="btn-pick-font">TTF/OTF…</button>
-          </div>
-        </section>
-
-        <!-- CHECK MODE INPUT (only shown in "Größe prüfen" tab) -->
-        <section class="panel-group panel-highlight hidden" id="group-check-input">
-          <div class="group-header">
-            <span class="group-index">04</span>
-            <h2 id="t-section-input-size">Aktuell eingestellte Größe</h2>
-          </div>
-          <div class="field-row">
-            <label class="field">
-              <span class="field-label" id="t-label-value">Größe</span>
-              <input type="number" id="input-check-value" value="11" min="0.5" max="400" step="0.5" />
-            </label>
-            <label class="field">
-              <span class="field-label" id="t-label-unit">Einheit</span>
-              <select id="input-check-unit">
-                <option value="ui_pt" id="t-unit-ui-pt">pt (Windows / Word / IDE)</option>
-                <option value="css_px" id="t-unit-css-px">px (Web / CSS)</option>
-                <option value="phys_pt" id="t-unit-phys-pt">pt (Print / physisch)</option>
-                <option value="dev_px" id="t-unit-dev-px">px (Panel-Gerätepixel)</option>
-                <option value="x_mm" id="t-unit-x-mm">mm (Mittellänge x)</option>
-                <option value="cap_mm" id="t-unit-cap-mm">mm (Versalhöhe H)</option>
-              </select>
-            </label>
+            <input type="file" id="input-font-file" accept=".ttf,.otf,.ttc" class="hidden" />
           </div>
         </section>
 
@@ -217,7 +213,7 @@
 
       <!-- Readout & Visualizations -->
       <section class="readout-area">
-        <!-- MODE 1: RECOMMEND (Default) -->
+        <!-- Mode 1: Recommend -->
         <div id="view-recommend">
           <div class="answer-header">
             <div>
@@ -233,7 +229,6 @@
             </div>
           </div>
 
-          <!-- 3 Clickable Role Cards -->
           <div class="role-cards" id="role-cards">
             <button type="button" class="role-card" data-role="consult">
               <span class="role-tag" id="t-card-consult-title">Kleintext &amp; UI</span>
@@ -274,11 +269,48 @@
           </div>
         </div>
 
-        <!-- MODE 2: CHECK EXISTING SIZE -->
+        <!-- Mode 2: Check Existing Size (Front-and-center controls + live verdict) -->
         <div id="view-check-banner" class="hidden">
+          <div class="check-hero">
+            <div class="check-hero-head">
+              <div>
+                <h2 id="t-check-heading">Deine Schriftgröße prüfen</h2>
+                <p class="answer-summary" id="check-setup-summary">—</p>
+              </div>
+            </div>
+
+            <div class="check-controls">
+              <label class="field check-size-field">
+                <span class="field-label" id="t-label-value">Größe</span>
+                <input type="number" id="input-check-value" value="11" min="0.5" max="400" step="0.5" />
+              </label>
+
+              <label class="field check-unit-field">
+                <span class="field-label" id="t-label-unit">Einheit</span>
+                <select id="input-check-unit">
+                  <option value="ui_pt" id="t-unit-ui-pt">pt (Windows / Word / IDE)</option>
+                  <option value="css_px" id="t-unit-css-px">px (Web / CSS)</option>
+                  <option value="phys_pt" id="t-unit-phys-pt">pt (Print / physisch)</option>
+                  <option value="dev_px" id="t-unit-dev-px">px (Panel-Gerätepixel)</option>
+                  <option value="x_mm" id="t-unit-x-mm">mm (Mittellänge x)</option>
+                  <option value="cap_mm" id="t-unit-cap-mm">mm (Versalhöhe H)</option>
+                </select>
+              </label>
+
+              <label class="field check-font-field">
+                <span class="field-label" id="t-check-font-label">Schriftart</span>
+                <select id="input-check-font"></select>
+              </label>
+            </div>
+
+            <div class="check-slider-row">
+              <input type="range" id="range-check-value" min="6" max="32" step="0.5" value="11" aria-label="Font size slider" />
+              <div class="chip-row check-presets" id="check-size-chips"></div>
+            </div>
+          </div>
+
           <div class="verdict-card" id="verdict-card">
             <div class="verdict-main">
-              <span class="verdict-kicker" id="t-check-heading">Prüfung deiner aktuellen Schriftgröße</span>
               <strong class="verdict-text" id="verdict-text">—</strong>
               <span class="verdict-rec" id="verdict-rec">—</span>
             </div>
@@ -290,11 +322,11 @@
           </div>
         </div>
 
-        <!-- SHARED VISUAL PROOF (for Recommend & Check) -->
+        <!-- Shared Visualizations (Recommend & Check) -->
         <div id="view-visuals">
           <div class="warnings-box hidden" id="warnings-box"></div>
 
-          <!-- Visual 1: 1:1 Live Type Preview -->
+          <!-- Visual 1: 1:1 Type Preview -->
           <article class="viz-card">
             <div class="viz-header">
               <h3 id="t-viz-preview">1:1-Vorschau auf deinem Monitor</h3>
@@ -327,7 +359,7 @@
             </div>
           </article>
 
-          <!-- Visual 3: Standards Spectrum & Audit -->
+          <!-- Visual 3: Standards Ensemble & Audit -->
           <article class="viz-card">
             <div class="viz-header">
               <h3 id="t-viz-spectrum">Was sagen die Normen? Fließtext im Vergleich (in pt)</h3>
@@ -342,7 +374,7 @@
           </article>
         </div>
 
-        <!-- MODE 3: ALL STANDARDS TABLE + BACKGROUND GUIDE -->
+        <!-- Mode 3: All Standards Table & Background Guide -->
         <div id="view-compare" class="hidden">
           <article class="viz-card">
             <div class="viz-header">
@@ -369,7 +401,7 @@
             </div>
           </article>
 
-          <!-- Concise Standards Background & Verified Sources -->
+          <!-- Standards Background & Sources -->
           <article class="viz-card" id="standards-guide">
             <div class="viz-header">
               <h3 id="t-guide-title">Hintergrund: Idee, Gemeinsamkeiten &amp; Unterschiede der Normen</h3>
@@ -428,8 +460,8 @@
                 </div>
                 <p id="t-guide-legge-body"></p>
                 <div class="guide-links">
-                  <a class="ext-link" href="https://jov.arvojournals.org/article.aspx?articleid=2191906" target="_blank" rel="noopener noreferrer">Journal of Vision (Open Access)</a>
-                  <a class="ext-link" href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3428264/" target="_blank" rel="noopener noreferrer">PubMed Central</a>
+                  <a class="ext-link" href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3428264/" target="_blank" rel="noopener noreferrer">PubMed Central (Open Access)</a>
+                  <a class="ext-link" href="https://doi.org/10.1167/11.5.8" target="_blank" rel="noopener noreferrer">Journal of Vision (DOI)</a>
                 </div>
               </div>
             </div>
@@ -444,10 +476,16 @@
             </div>
           </article>
         </div>
+
+        <footer class="app-footer">
+          <span id="t-footer-local">Berechnung &amp; TTF/OTF-Analyse laufen vollständig lokal im Browser.</span>
+          <a class="ext-link footer-link" href="https://github.com/digitalfrost84/fontsize" target="_blank" rel="noopener noreferrer">GitHub · digitalfrost84/fontsize</a>
+        </footer>
       </section>
     </main>
   </div>
 
+  <script src="engine.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

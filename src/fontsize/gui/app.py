@@ -347,7 +347,7 @@ def _run_web_fallback(api: FontSizeApi, port: int = 0) -> None:
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     actual_port = server.server_address[1]
     url = f"http://127.0.0.1:{actual_port}/"
-    print(f"Font Size Instrument running at {url}  (Ctrl+C to stop)")
+    print(f"Font Size Calculator running at {url}  (Ctrl+C to stop)")
     threading.Timer(0.2, lambda: webbrowser.open(url)).start()
     try:
         server.serve_forever()
@@ -373,7 +373,7 @@ def _detect_windows_dark_mode() -> bool:
 
 
 def launch(lang: str = "de", web: bool = False, port: int = 0) -> None:
-    """Launch the desktop GUI in Edge WebView2 (or browser with web=True)."""
+    """Launch the desktop GUI in Edge WebView2 (or local browser with web=True)."""
     api = FontSizeApi(initial_lang=lang)
     if web:
         _run_web_fallback(api, port=port)
@@ -384,7 +384,7 @@ def launch(lang: str = "de", web: bool = False, port: int = 0) -> None:
     index_path = STATIC_DIR / "index.html"
     bg_color = "#161614" if _detect_windows_dark_mode() else "#F4F3EF"
     window = webview.create_window(
-        title="Font Size Instrument — DIN 1450 / ISO 9241-303",
+        title="Schriftgrößenrechner — DIN 1450 / ISO 9241-303",
         url=index_path.as_uri(),
         js_api=api,
         width=1260,

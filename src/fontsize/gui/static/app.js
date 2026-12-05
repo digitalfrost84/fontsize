@@ -39,10 +39,14 @@
   };
 
   const hasPyWebView = () => Boolean(window.pywebview && window.pywebview.api);
+  const hasLocalEngine = () => Boolean(window.FontSizeEngine);
 
   async function apiCall(method, ...args) {
     if (hasPyWebView()) {
       return await window.pywebview.api[method](...args);
+    }
+    if (hasLocalEngine() && typeof window.FontSizeEngine[method] === "function") {
+      return window.FontSizeEngine[method](...args);
     }
     if (method === "get_bootstrap") {
       const r = await fetch("/api/bootstrap");
@@ -83,6 +87,10 @@
 
   function applyTranslations() {
     document.documentElement.lang = state.lang;
+    document.title = state.lang === "de"
+      ? "Schriftgrößenrechner · DIN 1450 & ISO 9241-303"
+      : "Font Size Calculator · DIN 1450 & ISO 9241-303";
+
     const textMap = {
       "t-app-title": "app_title",
       "t-app-subtitle": "app_subtitle",
@@ -93,7 +101,6 @@
       "t-step-distance": "step_distance",
       "t-step-font": "step_font",
       "t-step-advanced": "step_advanced",
-      "t-section-input-size": "section_input_size",
       "t-label-diagonal": "label_diagonal",
       "t-label-resolution": "label_resolution",
       "t-label-scale": "label_scale",
@@ -105,6 +112,7 @@
       "t-label-klv-all": "label_klv_all",
       "t-label-value": "label_value",
       "t-label-unit": "label_unit",
+      "t-check-font-label": "label_font",
       "t-visus-normal": "visus_normal",
       "t-visus-din": "visus_din",
       "t-visus-senior": "visus_senior",
@@ -161,6 +169,7 @@
       "t-guide-synth-3": "guide_synth_3",
       "t-guide-paywall-1": "guide_paywall_note",
       "t-guide-paywall-2": "guide_paywall_note",
+      "t-footer-local": "footer_local",
     };
 
     Object.entries(textMap).forEach(([elId, key]) => {
@@ -175,6 +184,7 @@
     $("btn-theme-light").title = tr("theme_light_title");
     $("btn-theme-dark").title = tr("theme_dark_title");
     updateFontBadge();
+    renderCheckPresets();
   }
 
   function populateResolutions() {
@@ -190,19 +200,100 @@
   }
 
   function populateFonts() {
-    const sel = $("input-font");
-    sel.innerHTML = "";
-    state.fonts.forEach((f) => {
-      const opt = document.createElement("option");
-      opt.value = f.id;
-      opt.textContent = f.name;
-      sel.appendChild(opt);
+    ["input-font", "input-check-font"].forEach((id) => {
+      const sel = $(id);
+      if (!sel) return;
+      sel.innerHTML = "";
+      state.fonts.forEach((f) => {
+        const opt = document.createElement("option");
+        opt.value = f.id;
+        opt.textContent = f.name;
+        sel.appendChild(opt);
+      });
+      sel.value = state.font_id;
     });
-    sel.value = state.font_id;
+  }
+
+  function selectFontById(fontId) {
+    const f = state.fonts.find((x) => x.id === fontId);
+    if (!f) return;
+    state.font_id = f.id;
+    state.font_name = f.name;
+    state.css_family = f.css_family;
+    state.x_ratio = f.x_ratio;
+    state.cap_ratio = f.cap_ratio;
+    $("input-font").value = f.id;
+    if ($("input-check-font")) $("input-check-font").value = f.id;
+    $("input-x-ratio").value = f.x_ratio.toFixed(3);
+    $("input-cap-ratio").value = f.cap_ratio.toFixed(3);
+    updateFontBadge();
+    recompute();
+  }
+
+  function applyInspectedFont(fm) {
+    if (!fm) return;
+    const idx = state.fonts.findIndex((x) => x.id === fm.id);
+    if (idx >= 0) state.fonts[idx] = fm;
+    else state.fonts.unshift(fm);
+    state.font_id = fm.id;
+    state.font_name = fm.name;
+    state.css_family = fm.css_family;
+    state.x_ratio = fm.x_ratio;
+    state.cap_ratio = fm.cap_ratio;
+    populateFonts();
+    $("input-x-ratio").value = fm.x_ratio.toFixed(4);
+    $("input-cap-ratio").value = fm.cap_ratio.toFixed(4);
+    updateFontBadge();
+    recompute();
   }
 
   function updateFontBadge() {
     $("live-font-ratio").textContent = `x ${fmt(state.x_ratio, 2)} · H ${fmt(state.cap_ratio, 2)}`;
+  }
+
+  // --- Check mode slider & quick preset chips (unit-aware) ---
+  const CHECK_UNIT_CONFIG = {
+    ui_pt: { min: 6, max: 32, step: 0.5, unit: "pt", chips: [9, 10, 11, 12, 14, 16, 18, 20] },
+    phys_pt: { min: 6, max: 32, step: 0.5, unit: "pt", chips: [9, 10, 11, 12, 14, 16, 18, 20] },
+    css_px: { min: 8, max: 44, step: 1, unit: "px", chips: [12, 14, 16, 18, 20, 22, 24, 28] },
+    dev_px: { min: 8, max: 64, step: 1, unit: "px", chips: [14, 16, 18, 20, 24, 28, 32, 36] },
+    x_mm: { min: 1, max: 8, step: 0.1, unit: "mm", chips: [1.5, 2.0, 2.5, 3.0, 3.5, 4.0] },
+    cap_mm: { min: 1.5, max: 12, step: 0.1, unit: "mm", chips: [2.5, 3.0, 3.5, 4.0, 4.5, 5.5] },
+  };
+
+  function syncCheckRange() {
+    const cfg = CHECK_UNIT_CONFIG[state.check_unit] || CHECK_UNIT_CONFIG.ui_pt;
+    const range = $("range-check-value");
+    if (!range) return;
+    range.min = String(cfg.min);
+    range.max = String(cfg.max);
+    range.step = String(cfg.step);
+    range.value = String(Math.min(cfg.max, Math.max(cfg.min, state.check_value)));
+    document.querySelectorAll("#check-size-chips .chip").forEach((btn) => {
+      btn.classList.toggle("active", Math.abs(parseFloat(btn.dataset.checkVal) - state.check_value) < 0.05);
+    });
+  }
+
+  function renderCheckPresets() {
+    const wrap = $("check-size-chips");
+    if (!wrap) return;
+    const cfg = CHECK_UNIT_CONFIG[state.check_unit] || CHECK_UNIT_CONFIG.ui_pt;
+    const digits = cfg.step < 0.5 ? 1 : 0;
+    wrap.innerHTML = cfg.chips
+      .map((v) => {
+        const active = Math.abs(v - state.check_value) < 0.05 ? " active" : "";
+        return `<button type="button" class="chip${active}" data-check-val="${v}">${fmt(v, digits)} ${cfg.unit}</button>`;
+      })
+      .join("");
+    wrap.querySelectorAll(".chip").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.check_value = parseFloat(btn.dataset.checkVal);
+        $("input-check-value").value = state.check_value;
+        syncCheckRange();
+        recompute();
+      });
+    });
+    syncCheckRange();
   }
 
   function updateModeVisibility() {
@@ -210,7 +301,6 @@
     const isChk = state.mode === "check";
     const isCmp = state.mode === "compare";
 
-    $("group-check-input").classList.toggle("hidden", !isChk);
     $("view-recommend").classList.toggle("hidden", !isRec);
     $("view-check-banner").classList.toggle("hidden", !isChk);
     $("view-visuals").classList.toggle("hidden", isCmp);
@@ -237,16 +327,17 @@
     };
   }
 
+  function setupSummaryText(ppiNative) {
+    const resShort = `${state.width_px}×${state.height_px}`;
+    return `${fmt(state.diagonal_in, 0)}″ · ${resShort} (${fmt(ppiNative, 1)} PPI) · ${Math.round(state.scale_factor * 100)} % · ${fmt(state.distance_cm, 0)} cm · ${state.font_name}`;
+  }
+
   // --- Render 3 Recommendation Cards + Selected Visuals ---
   function renderRecommend(bundle) {
     state.lastRecommend = bundle;
     $("live-ppi-badge").textContent = `${fmt(bundle.ppi_native, 1)} PPI`;
+    $("setup-summary").textContent = setupSummaryText(bundle.ppi_native);
 
-    const resShort = `${state.width_px}×${state.height_px}`;
-    $("setup-summary").textContent =
-      `${fmt(state.diagonal_in, 0)}″ · ${resShort} (${fmt(bundle.ppi_native, 1)} PPI) · ${Math.round(state.scale_factor * 100)} % · ${fmt(state.distance_cm, 0)} cm · ${state.font_name}`;
-    // ISO range 20′–22′ H around the 21′ midpoint (size scales ~linearly with the small angle).
-    const iso = bundle.iso_rec;
     const rec = bundle.recommended || {};
     const reserve = bundle.reserve || {};
     const reader = state.profile === "reader";
@@ -254,8 +345,6 @@
     document.querySelectorAll("[data-profile]").forEach((b) => b.classList.toggle("active", b.dataset.profile === state.profile));
     $("profile-hint").textContent = tr(reader ? "profile_reader_hint" : "profile_normal_hint");
 
-    // Big number = chosen tier (Normal -> recommended, Viel-Leser -> reserve);
-    // all three tiers listed small below.
     ["consult", "body", "display"].forEach((role) => {
       const m = bundle[role];
       const r = big[role] || rec[role] || m;
@@ -281,6 +370,9 @@
   function renderCheck(res) {
     state.lastCheck = res;
     $("live-ppi-badge").textContent = `${fmt(res.ppi_native, 1)} PPI`;
+    if ($("check-setup-summary")) {
+      $("check-setup-summary").textContent = setupSummaryText(res.ppi_native);
+    }
 
     const dinBody = res.evaluations.find((e) => e.preset_id === "din1450_body");
     const dinConsult = res.evaluations.find((e) => e.preset_id === "din1450_consult");
@@ -312,8 +404,8 @@
     renderGeometrySVG(res);
     renderSpectrumSVG(res);
     renderAudit(res.evaluations);
-    $("klv-meta").textContent = res.klv_factor != null
-      ? `${tr("metric_klv")}: ×${fmt(res.klv_factor, 2)} · Visus ${fmt(res.visus, 2)}`
+    $("klv-meta").innerHTML = res.klv_factor != null
+      ? `K<sub>LV</sub> ×${fmt(res.klv_factor, 2)} · Visus ${fmt(res.visus, 2)}`
       : `Visus ${fmt(res.visus, 2)}`;
   }
 
@@ -368,8 +460,6 @@
     const svg = $("svg-geometry");
     const W = svgWidth(svg);
     const compact = W < 560;
-    // Hd = drawing height; on narrow screens the angle labels move below the
-    // drawing (H grows) because there is no room beside the cone.
     const Hd = 190;
     const H = compact ? Hd + 44 : Hd;
     const cy = 96;
@@ -399,7 +489,6 @@
     const botLabelY = compact ? Hd + 38 : Math.min(Hd - 34, cy + capHalfPx + 17);
     const angleX = compact ? 14 : angleLabelX;
     const angleAnchor = compact ? "start" : "middle";
-    // Keep "H = … mm" clear of the "(… px)" line when the cone is small.
     const xLabelY = cy - xHalfPx + 4;
     const capLabelY = Math.max(cy + capHalfPx - 2, xLabelY + 30);
 
@@ -416,10 +505,10 @@
 
       <path d="M ${arcX} ${arcY1} A ${arcRadius} ${arcRadius} 0 0 1 ${arcX} ${arcY2}" fill="none" stroke="var(--signal)" stroke-width="1.5" />
       <text x="${angleX}" y="${topLabelY}" text-anchor="${angleAnchor}" font-family="Consolas, monospace" font-size="11.5" font-weight="600" fill="var(--signal-ink)">
-        αₓ = ${fmt(res.x_angle_arcmin, 1)}′ (${fmt(res.x_angle_deg, 2)}°)
+        α<tspan dy="2.5" font-size="8.5">x</tspan><tspan dy="-2.5"> = ${fmt(res.x_angle_arcmin, 1)}′ (${fmt(res.x_angle_deg, 2)}°)</tspan>
       </text>
       <text x="${angleX}" y="${botLabelY}" text-anchor="${angleAnchor}" font-family="Consolas, monospace" font-size="10.5" fill="var(--ink-muted)">
-        α_H = ${fmt(res.cap_angle_arcmin, 1)}′ (${fmt(res.cap_angle_deg, 2)}°)
+        α<tspan dy="2.5" font-size="8">H</tspan><tspan dy="-2.5"> = ${fmt(res.cap_angle_arcmin, 1)}′ (${fmt(res.cap_angle_deg, 2)}°)</tspan>
       </text>
 
       <path d="M ${eyeX - 24} ${cy} Q ${eyeX - 10} ${cy - 14} ${eyeX + 4} ${cy} Q ${eyeX - 10} ${cy + 14} ${eyeX - 24} ${cy} Z"
@@ -453,10 +542,9 @@
     `;
   }
 
-  // --- Visual 3: Standards ensemble ("weather models") ---
-  // One row per standard for body text, all on one shared pt axis for this setup.
-  // Each row: below its minimum (red), minimum met (light green), its recommended
-  // band (green). The vertical line is the current size across all rows.
+  // --- Visual 3: Standards Ensemble Chart ---
+  // One row per standard for body text on a shared pt axis.
+  // Invariants verified in docs/tla/FontTiersFixed.tla & docs/tla/ui-sweep.mjs.
   function renderSpectrumSVG(res) {
     const svg = $("svg-spectrum");
     const W = svgWidth(svg);
@@ -464,11 +552,9 @@
     const de = state.lang === "de";
     const xOverCap = res.x_ratio / res.cap_ratio;
     const ev = (id) => (res.evaluations || []).find((e) => e.preset_id === id);
-    // Required x-height angles (DIN includes K_LV via the backend evaluation).
     const dinBody = ev("din1450_body") ? ev("din1450_body").required_arcmin : 13.0;
-    const H = (arc) => arc * xOverCap; // cap-height arcmin -> x-height arcmin
+    const H = (arc) => arc * xOverCap;
     const rows = [
-      // DIN 1450 defines only a minimum (no comfort band of its own).
       { name: "DIN 1450", ref: de ? "x-Höhe" : "x-height", min: dinBody, band: null,
         minLabel: de ? "Lesetext" : "body", bandLabel: null },
       { name: "ISO 9241-303", ref: de ? "Versalhöhe" : "cap height", min: H(16), band: [H(20), H(22)],
@@ -479,13 +565,12 @@
         minLabel: "CPS 12′", bandLabel: de ? "Reserve 18′" : "reserve 18′" },
     ];
 
-    // Angle (x-height arcmin) <-> UI pt for this exact setup (small-angle: linear).
     const ptPerArc = res.pt_ui / res.x_angle_arcmin;
     const pt = (arc) => arc * ptPerArc;
     const cur = res.pt_ui;
     const allPts = [cur];
     rows.forEach((r) => { allPts.push(pt(r.min)); if (r.band) { allPts.push(pt(r.band[0])); if (r.band[1]) allPts.push(pt(r.band[1])); } });
-    // Tiers for body text (same rules as the backend recommendation).
+
     const tMin = pt(dinBody);
     const tRec = Math.max(tMin, pt(H(22)));
     const tRes = Math.max(tRec, pt(18.0));
@@ -497,32 +582,26 @@
     const lo = Math.max(0, Math.floor((Math.min(...allPts) - span * 0.15) / step) * step);
     const hi = Math.ceil((Math.max(...allPts) + span * 0.12) / step) * step;
 
-    const labelW = compact ? 0 : 150;
+    const labelW = compact ? 0 : 152;
     const padL = compact ? 12 : labelW + 12;
     const padR = compact ? 12 : 20;
-    const zoneTop = 30;            // tier strip
+    const zoneTop = 36;
     const zoneH = 20;
-    const top = zoneTop + zoneH + (compact ? 34 : 28);
-    const rowH = compact ? 46 : 34;
-    const barH = compact ? 12 : 12;
-    const barOff = compact ? 22 : 11; // bar y inside row
+    const top = zoneTop + zoneH + (compact ? 36 : 30);
+    const rowH = compact ? 46 : 35;
+    const barH = 12;
+    const barOff = compact ? 22 : 11;
     const Hsvg = top + rows.length * rowH + 30;
     svg.setAttribute("viewBox", `0 0 ${W} ${Hsvg}`);
     const barW = W - padL - padR;
     const X = (p) => padL + ((Math.min(hi, Math.max(lo, p)) - lo) / (hi - lo)) * barW;
     const xEnd = padL + barW;
+    const xc = X(cur);
 
     let out = "";
-    // Tier strip: lesbar (min) -> empfohlen -> Reserve, with what each is for.
-    // Tier strip = OUR derivation from all rows, deliberately in its own (orange)
-    // palette. Invariants (see docs/tla/FontTiersFixed.tla): red only if every
-    // row is red; tiers never drop when the size grows; no upper cliff.
-    // Same 98 % tolerance as the rows/cards, so strip and rows flip at the same size.
     const tAnyMinNom = Math.min(...rows.map((r) => pt(r.min)));
     const tAnyMin = tAnyMinNom * 0.98;
     const zones = [
-      // Same colour language as the rows (red / yellow / greens); the strip is
-      // told apart by its shape: a staircase that rises with each tier.
       { a: lo, b: tAnyMin, fill: "var(--fail-bg)", op: 1, h: 5, label: "" },
       { a: tAnyMin, b: tMin * 0.98, fill: "var(--warn)", op: 0.5, h: 8, label: de ? "teilweise" : "partial" },
       { a: tMin * 0.98, b: tRec, fill: "var(--ok)", op: 0.25, h: 12, label: de ? "lesbar" : "legible" },
@@ -533,22 +612,30 @@
       if (z.b <= z.a) return;
       const x0 = X(z.a), x1 = X(z.b);
       out += `<rect class="tier-step" data-tier="${i}" x="${x0}" y="${zoneTop + zoneH - z.h}" width="${Math.max(0, x1 - x0)}" height="${z.h}" fill="${z.fill}" opacity="${z.op}" />`;
-      if (z.label && x1 - x0 > 30) {
+      if (z.label && x1 - x0 > 34) {
         out += `<text x="${(x0 + x1) / 2}" y="${zoneTop + zoneH + 13}" text-anchor="middle" font-size="10" font-weight="600" fill="var(--ink-muted)">${z.label}</text>`;
       }
     });
+
+    // Tier boundary ticks (skip tick number if it overlaps directly with the orange current-value label)
+    let lastTickX = -999;
     [[tAnyMin, tAnyMinNom], [tMin * 0.98, tMin], [tRec, tRec], [tRes, tRes]].forEach(([v, shown]) => {
       const x = X(v);
-      out += `<line x1="${x}" y1="${zoneTop - 3}" x2="${x}" y2="${zoneTop + zoneH + 3}" stroke="var(--ink-muted)" stroke-width="1.5" />`;
-      out += `<text x="${x}" y="${zoneTop - 6}" text-anchor="middle" font-family="Consolas, monospace" font-size="9.5" fill="var(--ink-subtle)">${fmt(shown, 1)}</text>`;
+      out += `<line x1="${x}" y1="${zoneTop - 2}" x2="${x}" y2="${zoneTop + zoneH + 2}" stroke="var(--ink-muted)" stroke-width="1.25" />`;
+      if (Math.abs(x - xc) > 22 && Math.abs(x - lastTickX) > 26) {
+        out += `<text x="${x}" y="${zoneTop - 6}" text-anchor="middle" font-family="Consolas, monospace" font-size="9.5" fill="var(--ink-subtle)">${fmt(shown, 1)}</text>`;
+        lastTickX = x;
+      }
     });
+
     if (!compact) {
-      out += `<text x="12" y="${zoneTop + 12}" font-size="11" font-weight="600" fill="var(--ink)">${de ? "Stufen" : "Tiers"}<tspan font-weight="400" font-size="9.5" fill="var(--ink-subtle)"> · ${de ? "Fließtext" : "body text"}</tspan></text>`;
+      out += `<text x="12" y="${zoneTop + 13}" font-size="11" font-weight="600" fill="var(--ink)">${de ? "Stufen" : "Tiers"}<tspan font-weight="400" font-size="9.5" fill="var(--ink-subtle)"> · ${de ? "Fließtext" : "body text"}</tspan></text>`;
     }
-    // Axis ticks + grid
+
+    // Subtle axis ticks + vertical grid
     for (let t = lo; t <= hi + 1e-9; t += step) {
       const x = X(t);
-      out += `<line x1="${x}" y1="${top - 4}" x2="${x}" y2="${top + rows.length * rowH}" stroke="var(--grid-line)" stroke-width="1" />`;
+      out += `<line x1="${x}" y1="${top - 4}" x2="${x}" y2="${top + rows.length * rowH}" stroke="var(--grid-line)" stroke-width="1" opacity="0.65" />`;
       out += `<text x="${x}" y="${Hsvg - 12}" text-anchor="middle" font-family="Consolas, monospace" font-size="10" fill="var(--ink-subtle)">${fmt(t, 0)}</text>`;
     }
     out += `<text x="${xEnd}" y="${Hsvg - 1}" text-anchor="end" font-size="9.5" fill="var(--ink-subtle)">pt (UI)</text>`;
@@ -561,10 +648,7 @@
       const xMin = X(pt(r.min));
       const xB0 = r.band ? X(pt(r.band[0])) : null;
       const xB1 = r.band ? (r.band[1] ? X(pt(r.band[1])) : xEnd) : null;
-      // Same rule as the audit cards (calculator.py): met at >= 98 % of the
-      // threshold; a comfort band counts from its lower edge with no upper cliff.
       const minMet = cur >= pt(r.min) * 0.98;
-      // Rows without their own comfort band: meeting the minimum is all the norm asks.
       const bandMet = r.band ? cur >= pt(r.band[0]) * 0.98 : minMet;
       if (minMet) minOk++;
       if (r.band && bandMet) bandOk++;
@@ -573,26 +657,21 @@
         ? (r.band ? (de ? "Komfort ✓" : "comfort ✓") : (de ? "erfüllt ✓" : "met ✓"))
         : minMet ? (de ? "Minimum ✓" : "minimum ✓") : (de ? "zu klein" : "too small");
 
-      // Label
       const lx = compact ? padL : 12;
       const ly = compact ? y0 + 13 : by + 10;
       out += `<text x="${lx}" y="${ly}" font-size="11" font-weight="600" fill="var(--ink)">${r.name}<tspan font-weight="400" font-size="9.5" fill="var(--ink-subtle)"> · ${r.ref}</tspan></text>`;
       if (compact) {
         out += `<text x="${xEnd}" y="${ly}" text-anchor="end" font-size="10" font-weight="600" fill="var(--${status === "warn" ? "warn" : status})">${statusText}</text>`;
       }
-      // Zones
+
       out += `<rect x="${padL}" y="${by}" width="${Math.max(0, xMin - padL)}" height="${barH}" fill="var(--fail-bg)" />`;
       out += `<rect x="${xMin}" y="${by}" width="${Math.max(0, xEnd - xMin)}" height="${barH}" fill="var(--ok)" opacity="0.2" />`;
       if (r.band) {
-        // Comfort from the band's lower edge onwards (no cliff above it) ...
         out += `<rect x="${xB0}" y="${by}" width="${Math.max(2, xEnd - xB0)}" height="${barH}" fill="var(--ok)" opacity="0.45" />`;
-        // ... and the standard's preferred range marked on top of it.
-        if (r.band[1]) out += `<rect x="${xB0}" y="${by}" width="${Math.max(2, xB1 - xB0)}" height="${barH}" fill="none" stroke="var(--ok)" stroke-width="2" />`;
+        if (r.band[1]) out += `<rect x="${xB0}" y="${by}" width="${Math.max(2, xB1 - xB0)}" height="${barH}" fill="none" stroke="var(--ok)" stroke-width="1.75" />`;
       }
-      out += `<line x1="${xMin}" y1="${by - 3}" x2="${xMin}" y2="${by + barH + 3}" stroke="var(--ink-muted)" stroke-width="1.5" />`;
-      // Current-size dot on this row
-      out += `<circle cx="${X(cur)}" cy="${by + barH / 2}" r="4.5" fill="var(--${status === "warn" ? "warn" : status})" stroke="var(--bg-surface)" stroke-width="1.5" />`;
-      // Thresholds in pt under the bar (desktop) — keep text short
+      out += `<line x1="${xMin}" y1="${by - 2.5}" x2="${xMin}" y2="${by + barH + 2.5}" stroke="var(--ink-muted)" stroke-width="1.4" />`;
+      out += `<circle cx="${xc}" cy="${by + barH / 2}" r="4.2" fill="var(--${status === "warn" ? "warn" : status})" stroke="var(--bg-surface)" stroke-width="1.5" />`;
       if (!compact) {
         const t1 = `${fmt(pt(r.min), 1)}`;
         out += `<text x="${xMin}" y="${by + barH + 12}" text-anchor="middle" font-family="Consolas, monospace" font-size="9" fill="var(--ink-subtle)">${t1}</text>`;
@@ -603,16 +682,15 @@
       }
     });
 
-    // Current size line across all rows
-    const xc = X(cur);
-    out += `<line x1="${xc}" y1="${zoneTop - 2}" x2="${xc}" y2="${top + rows.length * rowH - 4}" stroke="var(--signal)" stroke-width="2" />`;
+    // Current size marker across all rows
+    out += `<line x1="${xc}" y1="${zoneTop - 4}" x2="${xc}" y2="${top + rows.length * rowH - 4}" stroke="var(--signal)" stroke-width="2" />`;
     const curWord = state.mode !== "recommend" ? (de ? "Deine Größe" : "Your size")
       : state.profile === "reader" ? (de ? "Mit Reserve" : "With reserve") : (de ? "Empfehlung" : "Recommended");
     const curLabel = `${curWord}: ${fmt(cur, 1)} pt`;
-    const anchor = xc > W * 0.7 ? "end" : xc < W * 0.3 ? "start" : "middle";
-    out += `<text x="${xc}" y="13" text-anchor="${anchor}" font-size="11" font-weight="600" fill="var(--signal-ink)">${curLabel}</text>`;
+    const anchor = xc > W * 0.72 ? "end" : xc < W * 0.28 ? "start" : "middle";
+    out += `<text x="${xc}" y="15" text-anchor="${anchor}" font-size="11.5" font-weight="600" fill="var(--signal-ink)">${curLabel}</text>`;
 
-    // Hover read-out (drawn last so it sits on top; positioned by bindEnsembleHover)
+    // Hover read-out
     out += `<g id="ens-hover" style="display:none" pointer-events="none">
       <line id="ens-hover-line" y1="${zoneTop - 4}" y2="${top + rows.length * rowH - 4}" stroke="var(--ink)" stroke-width="1" stroke-dasharray="3 3" opacity="0.7" />
       <rect id="ens-hover-bg" y="${top + rows.length * rowH - 2}" height="20" rx="3" fill="var(--bg-surface)" stroke="var(--border)" />
@@ -627,34 +705,69 @@
     };
     bindEnsembleHover(svg, de);
 
-    // Consensus summary (like the spread of weather models)
+    // Structured two-column legend (5×5 aligned rows, steady baseline, zero ragged wrapping)
+    const leg = $("ensemble-legend");
+    if (leg) {
+      const entry = (cls, title, desc) =>
+        `<div class="lg-item"><span class="sw-slot"><i class="sw ${cls}"></i></span><strong class="lg-name">${title}</strong><span class="lg-desc">${desc}</span></div>`;
+      if (de) {
+        leg.innerHTML = `
+          <div class="lg-col">
+            <div class="lg-col-title">Stufen · alle Normen</div>
+            <div class="lg-list">
+              ${entry("sw-t0", "zu klein", "unter allen Normen")}
+              ${entry("sw-t1", "teilweise", "erste Mindestwerte erfüllt")}
+              ${entry("sw-t2", "lesbar", "alle Mindestwerte erfüllt")}
+              ${entry("sw-t3", "empfohlen", "ISO- & HFES-Komfort")}
+              ${entry("sw-t4", "mit Reserve", "inkl. Legge-Reserve")}
+            </div>
+          </div>
+          <div class="lg-col">
+            <div class="lg-col-title">Je Norm · Balken</div>
+            <div class="lg-list">
+              ${entry("sw-fail", "Unter Minimum", "zu klein für diese Norm")}
+              ${entry("sw-min", "Minimum", "Mindestwert erfüllt")}
+              ${entry("sw-band", "Komfort", "entspanntes Dauerlesen")}
+              ${entry("sw-pref", "Bevorzugt", "Zielbereich der Norm")}
+              ${entry("sw-cur", curWord, "aktuelle Auswahl")}
+            </div>
+          </div>
+        `;
+      } else {
+        leg.innerHTML = `
+          <div class="lg-col">
+            <div class="lg-col-title">Tiers · all standards</div>
+            <div class="lg-list">
+              ${entry("sw-t0", "too small", "below every standard")}
+              ${entry("sw-t1", "partial", "some minimums met")}
+              ${entry("sw-t2", "legible", "all minimums met")}
+              ${entry("sw-t3", "recommended", "ISO & HFES comfort")}
+              ${entry("sw-t4", "with reserve", "incl. Legge reserve")}
+            </div>
+          </div>
+          <div class="lg-col">
+            <div class="lg-col-title">Per standard · bars</div>
+            <div class="lg-list">
+              ${entry("sw-fail", "Below min", "too small for standard")}
+              ${entry("sw-min", "Minimum", "minimum threshold met")}
+              ${entry("sw-band", "Comfort", "sustained reading range")}
+              ${entry("sw-pref", "Preferred", "standard's target band")}
+              ${entry("sw-cur", curWord, "active selection")}
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    // Consensus summary
     const allMin = Math.max(...rows.map((r) => pt(r.min)));
     const allBand = Math.max(...rows.filter((r) => r.band).map((r) => pt(r.band[0])));
+    const upper = pt(120.0);
     const sum = $("ensemble-summary");
     if (sum) {
       sum.textContent = de
-        ? `Mindestwert bei ${minOk} von ${rows.length} Normen erfüllt, Komfortbereich bei ${bandOk} von ${bandRows}. Alle Mindestwerte ab ${fmt(allMin, 1)} pt, alle Komfortbereiche ab ${fmt(allBand, 1)} pt.`
-        : `Minimum met for ${minOk} of ${rows.length} standards, comfort range for ${bandOk} of ${bandRows}. All minimums from ${fmt(allMin, 1)} pt, all comfort ranges from ${fmt(allBand, 1)} pt.`;
-      // Upper limit: Legge & Bigelow — reading speed stays maximal up to ~2° x-height
-      // and only declines above that.
-      const upper = pt(120.0);
-      sum.textContent += de
-        ? ` Nach oben: Die Lesegeschwindigkeit bleibt laut Legge & Bigelow bis ca. 2° x-Höhe maximal und sinkt erst darüber – hier ab ca. ${fmt(upper, 0)} pt.`
-        : ` Upper end: per Legge & Bigelow reading speed stays maximal up to ~2° x-height and only drops above that – here from ~${fmt(upper, 0)} pt.`;
-    }
-    const leg = $("ensemble-legend");
-    if (leg) {
-      const item = (cls, txt) => `<span class="lg"><i class="sw ${cls}"></i>${txt}</span>`;
-      const row = (head, items) => `<div class="lg-row"><span class="lg-head">${head}</span>${items}</div>`;
-      leg.innerHTML = de
-        ? row("Stufen (alle Normen zusammen):",
-            item("sw-t0", "zu klein für jede Norm") + item("sw-t1", "teilweise – manche Mindestwerte erfüllt") + item("sw-t2", "lesbar – alle Mindestwerte erfüllt") + item("sw-t3", "empfohlen – im Komfortbereich von ISO und HFES") + item("sw-t4", "mit Reserve – auch Legge-Reserve erreicht"))
-          + row("Je Norm:",
-            item("sw-fail", "unter dem Mindestwert") + item("sw-min", "Mindestwert erfüllt") + item("sw-band", "im Komfortbereich") + item("sw-pref", "von der Norm bevorzugt") + item("sw-cur", "orange Linie: " + curWord))
-        : row("Tiers (all standards combined):",
-            item("sw-t0", "too small for every standard") + item("sw-t1", "partial – some minimums met") + item("sw-t2", "legible – all minimums met") + item("sw-t3", "recommended – in ISO and HFES comfort range") + item("sw-t4", "with reserve – Legge reserve reached too"))
-          + row("Per standard:",
-            item("sw-fail", "below the minimum") + item("sw-min", "minimum met") + item("sw-band", "in the comfort range") + item("sw-pref", "preferred by the standard") + item("sw-cur", "orange line: " + curWord));
+        ? `Mindestwert bei ${minOk} von ${rows.length} Normen erfüllt, Komfortbereich bei ${bandOk} von ${bandRows}. Alle Mindestwerte ab ${fmt(allMin, 1)} pt, alle Komfortbereiche ab ${fmt(allBand, 1)} pt. Obergrenze laut Legge & Bigelow (ca. 2° x-Höhe): ~${fmt(upper, 0)} pt.`
+        : `Minimum met for ${minOk} of ${rows.length} standards, comfort range for ${bandOk} of ${bandRows}. All minimums from ${fmt(allMin, 1)} pt, all comfort ranges from ${fmt(allBand, 1)} pt. Upper limit per Legge & Bigelow (~2° x-height): ~${fmt(upper, 0)} pt.`;
     }
   }
 
@@ -778,6 +891,7 @@
         state.mode = btn.dataset.mode;
         document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("active", b === btn));
         updateModeVisibility();
+        if (state.mode === "check") renderCheckPresets();
         recompute();
       });
     });
@@ -793,7 +907,7 @@
       });
     });
 
-    // Profile: Normal (recommended) vs. Viel-Leser (reserve)
+    // Profile: Normal vs. Heavy reader
     document.querySelectorAll("[data-profile]").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.profile = btn.dataset.profile;
@@ -802,7 +916,7 @@
       });
     });
 
-    // Theme switch (Auto / Light / Dark) + live OS preference listener
+    // Theme switch (Auto / Light / Dark)
     document.querySelectorAll("[data-theme-pref]").forEach((btn) => {
       btn.addEventListener("click", () => applyTheme(btn.dataset.themePref));
     });
@@ -810,7 +924,7 @@
       if (state.themePref === "auto") applyTheme("auto");
     });
 
-    // Re-draw the SVGs at the new width (phone rotation, window resize).
+    // Re-draw SVGs on viewport width change
     let resizeTimer = null;
     let lastWidth = window.innerWidth;
     window.addEventListener("resize", () => {
@@ -822,7 +936,7 @@
       }, 150);
     });
 
-    // Clickable recommendation cards (select which role is shown 1:1 below)
+    // Clickable recommendation cards
     document.querySelectorAll("[data-role]").forEach((card) => {
       card.addEventListener("click", () => {
         state.activeRole = card.dataset.role;
@@ -898,55 +1012,64 @@
       recompute();
     });
 
-    // Step 3: Font
-    $("input-font").addEventListener("change", (e) => {
-      const f = state.fonts.find((x) => x.id === e.target.value);
-      if (!f) return;
-      state.font_id = f.id;
-      state.font_name = f.name;
-      state.css_family = f.css_family;
-      state.x_ratio = f.x_ratio;
-      state.cap_ratio = f.cap_ratio;
-      $("input-x-ratio").value = f.x_ratio.toFixed(3);
-      $("input-cap-ratio").value = f.cap_ratio.toFixed(3);
-      updateFontBadge();
-      recompute();
-    });
+    // Step 3: Font (synced between sidebar and Check mode panel)
+    $("input-font").addEventListener("change", (e) => selectFontById(e.target.value));
+    if ($("input-check-font")) {
+      $("input-check-font").addEventListener("change", (e) => selectFontById(e.target.value));
+    }
 
     $("btn-pick-font").addEventListener("click", async () => {
-      if (!state.supports_file_picker) return;
-      try {
-        const fm = await apiCall("pick_font_file");
-        if (!fm) return;
-        const idx = state.fonts.findIndex((x) => x.id === fm.id);
-        if (idx >= 0) state.fonts[idx] = fm;
-        else state.fonts.unshift(fm);
-        state.font_id = fm.id;
-        state.font_name = fm.name;
-        state.css_family = fm.css_family;
-        state.x_ratio = fm.x_ratio;
-        state.cap_ratio = fm.cap_ratio;
-        populateFonts();
-        $("input-x-ratio").value = fm.x_ratio.toFixed(4);
-        $("input-cap-ratio").value = fm.cap_ratio.toFixed(4);
-        updateFontBadge();
-        recompute();
-      } catch (err) {
-        alert(String(err));
+      if (hasPyWebView()) {
+        try {
+          const fm = await apiCall("pick_font_file");
+          applyInspectedFont(fm);
+        } catch (err) {
+          alert(String(err));
+        }
+        return;
+      }
+      if ($("input-font-file")) {
+        $("input-font-file").value = "";
+        $("input-font-file").click();
       }
     });
 
-    // Check mode inputs
+    if ($("input-font-file")) {
+      $("input-font-file").addEventListener("change", async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file || !hasLocalEngine()) return;
+        try {
+          const buf = await file.arrayBuffer();
+          const fm = window.FontSizeEngine.inspectFontBuffer(buf, file.name);
+          applyInspectedFont(fm);
+        } catch (err) {
+          alert(String(err));
+        }
+      });
+    }
+
+    // Check mode inputs (front-and-center in right panel)
     $("input-check-value").addEventListener("input", (e) => {
       const v = parseFloat(e.target.value);
-      if (v > 0) { state.check_value = v; recompute(); }
+      if (v > 0) {
+        state.check_value = v;
+        syncCheckRange();
+        recompute();
+      }
+    });
+    $("range-check-value").addEventListener("input", (e) => {
+      state.check_value = parseFloat(e.target.value);
+      $("input-check-value").value = state.check_value;
+      syncCheckRange();
+      recompute();
     });
     $("input-check-unit").addEventListener("change", (e) => {
       state.check_unit = e.target.value;
+      renderCheckPresets();
       recompute();
     });
 
-    // Fine-tuning: Visus, Lighting, Ratios, KLV
+    // Fine-tuning: Visus, Lighting, Ratios, K_LV
     $("input-visus").addEventListener("input", (e) => {
       const v = parseFloat(e.target.value);
       if (v > 0.05) { state.visus = v; syncVisusChips(); recompute(); }
@@ -1005,7 +1128,7 @@
     state.translations = boot.translations;
     state.fonts = boot.fonts;
     state.resolution_presets = boot.resolution_presets;
-    state.supports_file_picker = Boolean(boot.supports_file_picker);
+    state.supports_file_picker = Boolean(boot.supports_file_picker) || hasLocalEngine();
 
     $("btn-pick-font").classList.toggle("hidden", !state.supports_file_picker);
     document.querySelectorAll("[data-lang]").forEach((b) => b.classList.toggle("active", b.dataset.lang === state.lang));
