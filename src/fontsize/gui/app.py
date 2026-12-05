@@ -133,14 +133,38 @@ class FontSizeApi:
             display=display,
             apply_klv_to_all=bool(payload.get("apply_klv_to_all", False)),
         )
+        consult = calculate_for_preset("din1450_consult", **common)
+        body = calculate_for_preset("din1450_body", **common)
+        display_h = calculate_for_preset("din1450_display", **common)
+        iso_min = calculate_for_preset("iso9241_min", **common)
+        iso_rec = calculate_for_preset("iso9241_rec", **common)
+
+        # Recommended sizes (what the UI shows big). DIN 1450 only defines minimums,
+        # so each role is raised to the stricter display-ergonomics value:
+        #   small/UI : DIN consultation min, at least ISO 9241-303 minimum (16' cap height)
+        #   body     : DIN body min, at least ISO 9241-303 recommended range (>= 20' cap height)
+        #   headings : DIN display min, at least 1.5 x recommended body (DIN: >= 150 % body)
+        # Size scales linearly with the (small) visual angle, so 20' = 21' * 20/21.
+        rec_body_pt = max(body.pt_ui, iso_rec.pt_ui * 20.0 / 21.0)
+        rec_pt = {
+            "consult": max(consult.pt_ui, iso_min.pt_ui),
+            "body": rec_body_pt,
+            "display": max(display_h.pt_ui, 1.5 * rec_body_pt),
+        }
+        check_common = {k: v for k, v in common.items()}
+        recommended = {
+            role: check_font_size(value=pt, unit="ui_pt", **check_common).to_dict()
+            for role, pt in rec_pt.items()
+        }
         return {
             "ppi_native": round(display.ppi_native, 2),
             "logical_ppi": round(display.logical_ppi, 2),
-            "consult": calculate_for_preset("din1450_consult", **common).to_dict(),
-            "body": calculate_for_preset("din1450_body", **common).to_dict(),
-            "display": calculate_for_preset("din1450_display", **common).to_dict(),
-            "iso_rec": calculate_for_preset("iso9241_rec", **common).to_dict(),
+            "consult": consult.to_dict(),
+            "body": body.to_dict(),
+            "display": display_h.to_dict(),
+            "iso_rec": iso_rec.to_dict(),
             "legge_cps": calculate_for_preset("legge_cps", **common).to_dict(),
+            "recommended": recommended,
         }
 
     def calculate(self, payload: Dict[str, Any]) -> Dict[str, Any]:

@@ -214,6 +214,10 @@ def _evaluate_against_standards(
         preset = PRESETS[pid]
         k = preset.correction_factor(visus, lighting, apply_klv_to_all=apply_klv_to_all)
         req = preset.base_arcmin * k
+        # Presets that specify a recommended band (e.g. ISO 9241-303 20'-22',
+        # ANSI/HFES 22'-30') are met from the band's lower edge, not its midpoint.
+        if preset.max_arcmin is not None and preset.max_arcmin < 60.0 and preset.min_arcmin < preset.base_arcmin:
+            req = preset.min_arcmin * k
         actual = x_angle_arcmin if preset.reference == "x_height" else cap_angle_arcmin
         ratio = actual / req
 

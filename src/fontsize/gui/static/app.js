@@ -123,9 +123,9 @@
       "t-card-consult-desc": "card_consult_desc",
       "t-card-body-title": "card_body_title",
       "t-card-body-desc": "card_body_desc",
-      "t-card-consult-kind": "card_kind_min",
-      "t-card-body-kind": "card_kind_min",
-      "t-card-display-kind": "card_kind_min",
+      "t-card-consult-kind": "card_kind_rec",
+      "t-card-body-kind": "card_kind_rec",
+      "t-card-display-kind": "card_kind_rec",
       "t-card-display-title": "card_display_title",
       "t-card-display-desc": "card_display_desc",
       "t-check-heading": "check_heading",
@@ -247,24 +247,21 @@
       `${fmt(state.diagonal_in, 0)}″ · ${resShort} (${fmt(bundle.ppi_native, 1)} PPI) · ${Math.round(state.scale_factor * 100)} % · ${fmt(state.distance_cm, 0)} cm · ${state.font_name}`;
     // ISO range 20′–22′ H around the 21′ midpoint (size scales ~linearly with the small angle).
     const iso = bundle.iso_rec;
-    const isoLoPt = iso.pt_ui * 20 / 21;
-    const isoLoPx = iso.font_css_px * 20 / 21;
-    // Consensus recommendation for body text: the DIN 1450 minimum, raised to the
-    // point where ISO 9241-303 is inside its recommended band (>= 20′ cap height).
-    const recPt = Math.max(bundle.body.pt_ui, isoLoPt);
-    const recPx = Math.max(bundle.body.font_css_px, isoLoPx);
-    $("iso-pill").textContent = `${tr("card_rec_consensus")}: ${tr("card_rec_from")} ${fmt(recPt, 1)}\u00A0pt (${fmt(recPx, 0)}\u00A0px)`;
-    $("iso-pill").title = `${tr("card_iso_note")}: ${fmt(isoLoPt, 1)}–${fmt(iso.pt_ui * 22 / 21, 1)} pt`;
-    $("rec-body-rec").textContent = `${tr("card_rec_short")} ${fmt(recPt, 1)}\u00A0pt`;
+    const rec = bundle.recommended || {};
+    state.recBodyPt = rec.body ? rec.body.pt_ui : null;
+    $("iso-pill").textContent = `${tr("card_iso_note")}: ${fmt(iso.pt_ui * 20 / 21, 1)}–${fmt(iso.pt_ui * 22 / 21, 1)}\u00A0pt`;
 
+    // Big number = recommended size; DIN 1450 minimum shown smaller below.
     ["consult", "body", "display"].forEach((role) => {
-      const r = bundle[role];
+      const m = bundle[role];
+      const r = rec[role] || m;
       $(`rec-${role}-pt`).textContent = `${fmt(r.pt_ui, 1)} pt`;
       $(`rec-${role}-px`).textContent = `CSS ${fmt(r.font_css_px, 1)} px`;
+      $(`rec-${role}-min`).textContent = `${tr("card_min_label")} ${fmt(m.pt_ui, 1)}\u00A0pt`;
       $(`rec-${role}-meta`).textContent = `x = ${fmt(r.x_height_mm, 2)} mm · ${fmt(r.x_angle_arcmin, 1)}′ · Print ${fmt(r.pt_physical, 1)} pt`;
     });
 
-    const activeRes = bundle[state.activeRole] || bundle.body;
+    const activeRes = rec[state.activeRole] || bundle[state.activeRole] || bundle.body;
     const activeTitle = tr(`card_${state.activeRole}_title`);
     $("preview-active-label").textContent = `${activeTitle} · ${fmt(activeRes.pt_ui, 1)} pt (${fmt(activeRes.font_css_px, 1)} CSS px)`;
     renderVisuals(activeRes);
@@ -460,9 +457,12 @@
     // Required x-height angles (DIN includes K_LV via the backend evaluation).
     const dinBody = ev("din1450_body") ? ev("din1450_body").required_arcmin : 13.0;
     const H = (arc) => arc * xOverCap; // cap-height arcmin -> x-height arcmin
+    // Recommended body size (pt) from the recommend bundle -> x-height arcmin here.
+    const recBodyArc = state.recBodyPt ? state.recBodyPt * (res.x_angle_arcmin / res.pt_ui) : null;
     const rows = [
-      { name: "DIN 1450", ref: de ? "x-Höhe" : "x-height", min: dinBody, band: [dinBody, null],
-        minLabel: de ? "Lesetext" : "body", bandLabel: null },
+      { name: "DIN 1450", ref: de ? "x-Höhe" : "x-height", min: dinBody,
+        band: [recBodyArc && recBodyArc > dinBody ? recBodyArc : dinBody, null],
+        minLabel: de ? "Lesetext" : "body", bandLabel: de ? "empfohlen" : "recommended" },
       { name: "ISO 9241-303", ref: de ? "Versalhöhe" : "cap height", min: H(16), band: [H(20), H(22)],
         minLabel: "16′ H", bandLabel: "20–22′ H" },
       { name: "ANSI/HFES 100", ref: de ? "Versalhöhe" : "cap height", min: H(16), band: [H(22), H(30)],
