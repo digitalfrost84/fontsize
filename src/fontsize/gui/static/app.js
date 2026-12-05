@@ -3,6 +3,7 @@
 (() => {
   const state = {
     lang: "de",
+    themePref: localStorage.getItem("fontsize-theme") || "auto", // auto | light | dark
     mode: "recommend", // recommend | check | compare
     activeRole: "body", // consult | body | display
     // Step 1: Monitor
@@ -55,6 +56,18 @@
   }
 
   const $ = (id) => document.getElementById(id);
+  const darkMedia = window.matchMedia("(prefers-color-scheme: dark)");
+
+  function applyTheme(pref) {
+    state.themePref = pref;
+    localStorage.setItem("fontsize-theme", pref);
+    const isDark = pref === "dark" || (pref === "auto" && darkMedia.matches);
+    document.documentElement.dataset.theme = isDark ? "dark" : "light";
+    document.documentElement.dataset.themePref = pref;
+    document.querySelectorAll("[data-theme-pref]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.themePref === pref);
+    });
+  }
 
   function tr(key) {
     const dict = state.translations[state.lang] || state.translations.de || {};
@@ -154,6 +167,10 @@
 
     $("btn-pick-font").textContent = tr("label_inspect_font");
     $("specimen-paragraph").textContent = tr("specimen_sentence");
+    $("btn-theme-auto").textContent = tr("theme_auto");
+    $("btn-theme-auto").title = tr("theme_auto_title");
+    $("btn-theme-light").title = tr("theme_light_title");
+    $("btn-theme-dark").title = tr("theme_dark_title");
     updateFontBadge();
   }
 
@@ -350,50 +367,50 @@
     const botLabelY = Math.min(H - 34, cy + capHalfPx + 17);
 
     svg.innerHTML = `
-      <line x1="20" y1="${cy}" x2="${W - 20}" y2="${cy}" stroke="#E6E4DC" stroke-width="1" />
+      <line x1="20" y1="${cy}" x2="${W - 20}" y2="${cy}" stroke="var(--grid-line)" stroke-width="1" />
 
-      <polygon points="${eyeX},${cy} ${dispX},${cy - capHalfPx} ${dispX},${cy + capHalfPx}" fill="#EAE8E1" opacity="0.65" />
-      <polygon points="${eyeX},${cy} ${dispX},${cy - xHalfPx} ${dispX},${cy + xHalfPx}" fill="#D9531E" opacity="0.14" />
+      <polygon points="${eyeX},${cy} ${dispX},${cy - capHalfPx} ${dispX},${cy + capHalfPx}" fill="var(--bg-recess)" opacity="0.8" />
+      <polygon points="${eyeX},${cy} ${dispX},${cy - xHalfPx} ${dispX},${cy + xHalfPx}" fill="var(--signal)" opacity="0.16" />
 
-      <line x1="${eyeX}" y1="${cy}" x2="${dispX}" y2="${cy - capHalfPx}" stroke="#8A877E" stroke-width="1" stroke-dasharray="3 3" />
-      <line x1="${eyeX}" y1="${cy}" x2="${dispX}" y2="${cy + capHalfPx}" stroke="#8A877E" stroke-width="1" stroke-dasharray="3 3" />
-      <line x1="${eyeX}" y1="${cy}" x2="${dispX}" y2="${cy - xHalfPx}" stroke="#D9531E" stroke-width="1.4" />
-      <line x1="${eyeX}" y1="${cy}" x2="${dispX}" y2="${cy + xHalfPx}" stroke="#D9531E" stroke-width="1.4" />
+      <line x1="${eyeX}" y1="${cy}" x2="${dispX}" y2="${cy - capHalfPx}" stroke="var(--ink-subtle)" stroke-width="1" stroke-dasharray="3 3" />
+      <line x1="${eyeX}" y1="${cy}" x2="${dispX}" y2="${cy + capHalfPx}" stroke="var(--ink-subtle)" stroke-width="1" stroke-dasharray="3 3" />
+      <line x1="${eyeX}" y1="${cy}" x2="${dispX}" y2="${cy - xHalfPx}" stroke="var(--signal)" stroke-width="1.5" />
+      <line x1="${eyeX}" y1="${cy}" x2="${dispX}" y2="${cy + xHalfPx}" stroke="var(--signal)" stroke-width="1.5" />
 
-      <path d="M ${arcX} ${arcY1} A ${arcRadius} ${arcRadius} 0 0 1 ${arcX} ${arcY2}" fill="none" stroke="#D9531E" stroke-width="1.5" />
-      <text x="${angleLabelX}" y="${topLabelY}" text-anchor="middle" font-family="Consolas, monospace" font-size="11.5" font-weight="600" fill="#D9531E">
+      <path d="M ${arcX} ${arcY1} A ${arcRadius} ${arcRadius} 0 0 1 ${arcX} ${arcY2}" fill="none" stroke="var(--signal)" stroke-width="1.5" />
+      <text x="${angleLabelX}" y="${topLabelY}" text-anchor="middle" font-family="Consolas, monospace" font-size="11.5" font-weight="600" fill="var(--signal-ink)">
         αₓ = ${fmt(res.x_angle_arcmin, 1)}′ (${fmt(res.x_angle_deg, 2)}°)
       </text>
-      <text x="${angleLabelX}" y="${botLabelY}" text-anchor="middle" font-family="Consolas, monospace" font-size="10.5" fill="#5F5D57">
+      <text x="${angleLabelX}" y="${botLabelY}" text-anchor="middle" font-family="Consolas, monospace" font-size="10.5" fill="var(--ink-muted)">
         α_H = ${fmt(res.cap_angle_arcmin, 1)}′ (${fmt(res.cap_angle_deg, 2)}°)
       </text>
 
       <path d="M ${eyeX - 24} ${cy} Q ${eyeX - 10} ${cy - 14} ${eyeX + 4} ${cy} Q ${eyeX - 10} ${cy + 14} ${eyeX - 24} ${cy} Z"
-            fill="#FFFFFF" stroke="#1C1C1A" stroke-width="1.5" />
-      <circle cx="${eyeX - 8}" cy="${cy}" r="4.5" fill="#1C1C1A" />
-      <circle cx="${eyeX - 6.5}" cy="${cy - 1.5}" r="1.2" fill="#FFFFFF" />
-      <text x="${eyeX - 10}" y="${cy + 30}" text-anchor="middle" font-size="10.5" font-weight="600" fill="#5F5D57">${tr("viz_eye")}</text>
+            fill="var(--bg-surface)" stroke="var(--ink)" stroke-width="1.5" />
+      <circle cx="${eyeX - 8}" cy="${cy}" r="4.5" fill="var(--ink)" />
+      <circle cx="${eyeX - 6.5}" cy="${cy - 1.5}" r="1.2" fill="var(--bg-surface)" />
+      <text x="${eyeX - 10}" y="${cy + 30}" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--ink-muted)">${tr("viz_eye")}</text>
 
-      <line x1="${dispX}" y1="20" x2="${dispX}" y2="${H - 28}" stroke="#1C1C1A" stroke-width="2" />
-      <line x1="${dispX + 6}" y1="${cy - capHalfPx}" x2="${dispX + 6}" y2="${cy + capHalfPx}" stroke="#5F5D57" stroke-width="3" />
-      <line x1="${dispX}" y1="${cy - xHalfPx}" x2="${dispX}" y2="${cy + xHalfPx}" stroke="#D9531E" stroke-width="4" />
+      <line x1="${dispX}" y1="20" x2="${dispX}" y2="${H - 28}" stroke="var(--ink)" stroke-width="2" />
+      <line x1="${dispX + 6}" y1="${cy - capHalfPx}" x2="${dispX + 6}" y2="${cy + capHalfPx}" stroke="var(--ink-muted)" stroke-width="3" />
+      <line x1="${dispX}" y1="${cy - xHalfPx}" x2="${dispX}" y2="${cy + xHalfPx}" stroke="var(--signal)" stroke-width="4" />
 
-      <text x="${dispX + 16}" y="${cy - xHalfPx + 4}" font-family="Consolas, monospace" font-size="11.5" font-weight="600" fill="#D9531E">
+      <text x="${dispX + 16}" y="${cy - xHalfPx + 4}" font-family="Consolas, monospace" font-size="11.5" font-weight="600" fill="var(--signal-ink)">
         x = ${fmt(res.x_height_mm, 2)} mm
       </text>
-      <text x="${dispX + 16}" y="${cy - xHalfPx + 18}" font-family="Consolas, monospace" font-size="10.5" fill="#5F5D57">
+      <text x="${dispX + 16}" y="${cy - xHalfPx + 18}" font-family="Consolas, monospace" font-size="10.5" fill="var(--ink-muted)">
         (${fmt(res.x_height_dev_px, 1)} px)
       </text>
-      <text x="${dispX + 16}" y="${cy + capHalfPx - 2}" font-family="Consolas, monospace" font-size="10.5" fill="#5F5D57">
+      <text x="${dispX + 16}" y="${cy + capHalfPx - 2}" font-family="Consolas, monospace" font-size="10.5" fill="var(--ink-muted)">
         H = ${fmt(res.cap_height_mm, 2)} mm
       </text>
-      <text x="${dispX}" y="13" text-anchor="middle" font-size="10.5" font-weight="600" fill="#5F5D57">${tr("viz_display")}</text>
+      <text x="${dispX}" y="13" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--ink-muted)">${tr("viz_display")}</text>
 
-      <line x1="${eyeX}" y1="${H - 16}" x2="${dispX}" y2="${H - 16}" stroke="#1C1C1A" stroke-width="1" />
-      <line x1="${eyeX}" y1="${H - 21}" x2="${eyeX}" y2="${H - 11}" stroke="#1C1C1A" stroke-width="1" />
-      <line x1="${dispX}" y1="${H - 21}" x2="${dispX}" y2="${H - 11}" stroke="#1C1C1A" stroke-width="1" />
-      <rect x="${(eyeX + dispX) / 2 - 42}" y="${H - 25}" width="84" height="17" fill="#FFFFFF" />
-      <text x="${(eyeX + dispX) / 2}" y="${H - 12}" text-anchor="middle" font-family="Consolas, monospace" font-size="11" font-weight="600" fill="#1C1C1A">
+      <line x1="${eyeX}" y1="${H - 16}" x2="${dispX}" y2="${H - 16}" stroke="var(--ink)" stroke-width="1" />
+      <line x1="${eyeX}" y1="${H - 21}" x2="${eyeX}" y2="${H - 11}" stroke="var(--ink)" stroke-width="1" />
+      <line x1="${dispX}" y1="${H - 21}" x2="${dispX}" y2="${H - 11}" stroke="var(--ink)" stroke-width="1" />
+      <rect x="${(eyeX + dispX) / 2 - 44}" y="${H - 25}" width="88" height="17" fill="var(--bg-surface)" />
+      <text x="${(eyeX + dispX) / 2}" y="${H - 12}" text-anchor="middle" font-family="Consolas, monospace" font-size="11" font-weight="600" fill="var(--ink)">
         D = ${fmt(res.distance_cm, 0)} cm
       </text>
     `;
@@ -415,11 +432,11 @@
     const dinK = ({ good: 0.7, medium: 0.85, poor: 1.0 }[res.lighting] || 0.7) / res.visus;
 
     const markers = [
-      { label: "Legge CPS", val: 12.0, y: 18, anchor: "end", dx: -4, color: "#5F5D57" },
-      { label: state.lang === "de" ? "DIN Lesetext" : "DIN Body", val: 13.0 * dinK, y: 36, anchor: "start", dx: 5, color: "#1C1C1A" },
-      { label: "ISO 9241 Min", val: 16.0 * xOverCap, y: 92, anchor: "end", dx: -4, color: "#5F5D57" },
-      { label: state.lang === "de" ? "ISO 9241 Empf." : "ISO 9241 Rec.", val: 21.0 * xOverCap, y: 105, anchor: "start", dx: 5, color: "#2E6F40" },
-      { label: state.lang === "de" ? "DIN Schautext" : "DIN Display", val: 20.0 * dinK, y: 18, anchor: "start", dx: 5, color: "#5F5D57" },
+      { label: "Legge CPS", val: 12.0, y: 18, anchor: "end", dx: -4, color: "var(--ink-muted)" },
+      { label: state.lang === "de" ? "DIN Lesetext" : "DIN Body", val: 13.0 * dinK, y: 36, anchor: "start", dx: 5, color: "var(--ink)" },
+      { label: "ISO 9241 Min", val: 16.0 * xOverCap, y: 92, anchor: "end", dx: -4, color: "var(--ink-muted)" },
+      { label: state.lang === "de" ? "ISO 9241 Empf." : "ISO 9241 Rec.", val: 21.0 * xOverCap, y: 105, anchor: "start", dx: 5, color: "var(--ok)" },
+      { label: state.lang === "de" ? "DIN Schautext" : "DIN Display", val: 20.0 * dinK, y: 18, anchor: "start", dx: 5, color: "var(--ink-muted)" },
     ];
 
     const ticks = [6, 10, 12, 16, 20, 24, 30, 36];
@@ -428,8 +445,8 @@
     const tickMarkup = ticks
       .map(
         (tk) => `
-        <line x1="${toX(tk)}" y1="54" x2="${toX(tk)}" y2="68" stroke="#8A877E" stroke-width="1" />
-        <text x="${toX(tk)}" y="79" text-anchor="middle" font-family="Consolas, monospace" font-size="9.5" fill="#8A877E">${tk}′</text>
+        <line x1="${toX(tk)}" y1="54" x2="${toX(tk)}" y2="68" stroke="var(--ink-subtle)" stroke-width="1" />
+        <text x="${toX(tk)}" y="79" text-anchor="middle" font-family="Consolas, monospace" font-size="9.5" fill="var(--ink-subtle)">${tk}′</text>
       `
       )
       .join("");
@@ -446,14 +463,14 @@
       .join("");
 
     svg.innerHTML = `
-      <rect x="${padL}" y="56" width="${toX(12) - padL}" height="8" fill="#F7E5E3" />
-      <rect x="${toX(12)}" y="56" width="${toX(18) - toX(12)}" height="8" fill="#E6F1E9" />
-      <rect x="${toX(18)}" y="56" width="${padL + barW - toX(18)}" height="8" fill="#EAE8E1" />
-      <rect x="${padL}" y="56" width="${barW}" height="8" fill="none" stroke="#B7B3A6" stroke-width="1" />
+      <rect x="${padL}" y="56" width="${toX(12) - padL}" height="8" fill="var(--fail-bg)" />
+      <rect x="${toX(12)}" y="56" width="${toX(18) - toX(12)}" height="8" fill="var(--ok-bg)" />
+      <rect x="${toX(18)}" y="56" width="${padL + barW - toX(18)}" height="8" fill="var(--bg-recess)" />
+      <rect x="${padL}" y="56" width="${barW}" height="8" fill="none" stroke="var(--border-strong)" stroke-width="1" />
       ${tickMarkup}
       ${markerMarkup}
-      <line x1="${currentX}" y1="47" x2="${currentX}" y2="72" stroke="#D9531E" stroke-width="2.5" />
-      <circle cx="${currentX}" cy="60" r="4.5" fill="#D9531E" stroke="#FFFFFF" stroke-width="1.5" />
+      <line x1="${currentX}" y1="47" x2="${currentX}" y2="72" stroke="var(--signal)" stroke-width="2.5" />
+      <circle cx="${currentX}" cy="60" r="4.5" fill="var(--signal)" stroke="var(--bg-surface)" stroke-width="1.5" />
     `;
   }
 
@@ -555,6 +572,14 @@
         else if (state.mode === "check" && state.lastCheck) renderCheck(state.lastCheck);
         else if (state.mode === "compare" && state.lastCompare) renderCompare(state.lastCompare);
       });
+    });
+
+    // Theme switch (Auto / Light / Dark) + live OS preference listener
+    document.querySelectorAll("[data-theme-pref]").forEach((btn) => {
+      btn.addEventListener("click", () => applyTheme(btn.dataset.themePref));
+    });
+    darkMedia.addEventListener("change", () => {
+      if (state.themePref === "auto") applyTheme("auto");
     });
 
     // Clickable recommendation cards (select which role is shown 1:1 below)
@@ -747,6 +772,7 @@
 
     populateResolutions();
     populateFonts();
+    applyTheme(state.themePref);
     applyTranslations();
     updateModeVisibility();
     wireEvents();

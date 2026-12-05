@@ -4,6 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Schriftgrößen-Instrument · DIN 1450 / ISO 9241-303</title>
+  <script>
+    (() => {
+      const saved = localStorage.getItem("fontsize-theme") || "auto";
+      const dark = saved === "dark" || (saved === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+      document.documentElement.dataset.theme = dark ? "dark" : "light";
+      document.documentElement.dataset.themePref = saved;
+    })();
+  </script>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -23,6 +31,12 @@
           <button type="button" class="seg-btn active" data-mode="recommend" id="t-mode-recommend">Empfehlung</button>
           <button type="button" class="seg-btn" data-mode="check" id="t-mode-check">Größe prüfen</button>
           <button type="button" class="seg-btn" data-mode="compare" id="t-mode-compare">Alle Normen</button>
+        </div>
+
+        <div class="segmented theme-switch" role="group" aria-label="Theme">
+          <button type="button" class="seg-btn active" data-theme-pref="auto" id="btn-theme-auto" title="System-Design automatisch übernehmen">Auto</button>
+          <button type="button" class="seg-btn" data-theme-pref="light" id="btn-theme-light" title="Heller Modus" aria-label="Light">☀</button>
+          <button type="button" class="seg-btn" data-theme-pref="dark" id="btn-theme-dark" title="Dunkler Modus" aria-label="Dark">☾</button>
         </div>
 
         <div class="segmented lang-switch" role="group" aria-label="Language">

@@ -3,11 +3,13 @@
    ========================================================================== */
 
 :root {
+  color-scheme: light;
   --bg-housing: #F4F3EF;
   --bg-recess: #EAE8E1;
   --bg-surface: #FFFFFF;
   --border: #D4D1C7;
   --border-strong: #B7B3A6;
+  --grid-line: #E6E4DC;
   --ink: #1C1C1A;
   --ink-muted: #43413C;
   --ink-subtle: #5D5B54;
@@ -18,11 +20,64 @@
   --ok-bg: #E6F1E9;
   --warn: #A86D0B;
   --warn-bg: #F6EFE0;
+  --warn-border: #DFC99B;
+  --warn-ink: #4A3004;
   --fail: #B53226;
   --fail-bg: #F7E5E3;
   --radius: 3px;
   --font-ui: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
   --font-mono: "Cascadia Mono", "Consolas", "SFMono-Regular", monospace;
+}
+
+/* Dark Theme */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-housing: #161614;
+  --bg-recess: #1F1F1C;
+  --bg-surface: #252522;
+  --border: #383733;
+  --border-strong: #52504A;
+  --grid-line: #32312D;
+  --ink: #F2F0EA;
+  --ink-muted: #C7C4BC;
+  --ink-subtle: #9E9B92;
+  --signal: #EE6C35;
+  --signal-ink: #FF8855;
+  --signal-soft: #31211A;
+  --ok: #6AD18B;
+  --ok-bg: #1B3022;
+  --warn: #F0B648;
+  --warn-bg: #322814;
+  --warn-border: #5D4A1F;
+  --warn-ink: #F7D48C;
+  --fail: #F2746A;
+  --fail-bg: #361C1A;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg-housing: #161614;
+    --bg-recess: #1F1F1C;
+    --bg-surface: #252522;
+    --border: #383733;
+    --border-strong: #52504A;
+    --grid-line: #32312D;
+    --ink: #F2F0EA;
+    --ink-muted: #C7C4BC;
+    --ink-subtle: #9E9B92;
+    --signal: #EE6C35;
+    --signal-ink: #FF8855;
+    --signal-soft: #31211A;
+    --ok: #6AD18B;
+    --ok-bg: #1B3022;
+    --warn: #F0B648;
+    --warn-bg: #322814;
+    --warn-border: #5D4A1F;
+    --warn-ink: #F7D48C;
+    --fail: #F2746A;
+    --fail-bg: #361C1A;
+  }
 }
 
 *,
@@ -652,13 +707,13 @@ input[type="range"]::-webkit-slider-thumb:hover {
 /* --- Warnings --- */
 .warnings-box {
   background: var(--warn-bg);
-  border: 1px solid #DFC99B;
+  border: 1px solid var(--warn-border);
   border-left: 3px solid var(--warn);
   border-radius: var(--radius);
   padding: 10px 14px;
   margin-bottom: 12px;
   font-size: 14px;
-  color: #4A3004;
+  color: var(--warn-ink);
   display: flex;
   flex-direction: column;
   gap: 4px;

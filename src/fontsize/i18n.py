@@ -152,6 +152,10 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "guide_synth_2": "Wichtigster Unterschied: Das Bezugsmaß. DIN 1450 und Legge/Bigelow messen die x-Höhe, ISO 9241-303 und ANSI/HFES 100 die Versalhöhe (H). Wer beides mischt, liegt typischerweise ~40 % daneben.",
         "guide_synth_3": "Zielgruppe & Kontext: DIN 1450 rechnet Sehschärfe (Visus) und Raumlicht explizit ein; ISO/HFES definieren feste Büro-Ergonomiewerte; Legge & Bigelow liefern die biologischen Grenzen des menschlichen Auges.",
         "guide_paywall_note": "(Normtext kostenpflichtig)",
+        "theme_auto": "Auto",
+        "theme_auto_title": "System-Design automatisch übernehmen",
+        "theme_light_title": "Heller Modus",
+        "theme_dark_title": "Dunkler Modus",
     },
     "en": {
         "app_title": "Font Size Instrument",
@@ -300,6 +304,10 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "guide_synth_2": "Biggest difference: Reference dimension. DIN 1450 and Legge & Bigelow measure x-height; ISO 9241-303 and ANSI/HFES 100 measure cap height (H). Mixing them introduces a ~40% error.",
         "guide_synth_3": "Scope & audience: DIN 1450 explicitly scales for visual acuity and lighting; ISO/HFES define fixed ergonomic workstation targets; Legge & Bigelow establish the biological floor and ceiling of fluent reading.",
         "guide_paywall_note": "(Standard text is paywalled)",
+        "theme_auto": "Auto",
+        "theme_auto_title": "Follow system theme automatically",
+        "theme_light_title": "Light mode",
+        "theme_dark_title": "Dark mode",
     },
 }
 

@@ -312,6 +312,21 @@ def _run_web_fallback(api: FontSizeApi, port: int = 0) -> None:
         server.server_close()
 
 
+def _detect_windows_dark_mode() -> bool:
+    """Read Windows AppsUseLightTheme registry flag to avoid launch flash."""
+    try:
+        import winreg
+
+        with winreg.OpenKey(
+            winreg.HKEY_CURRENT_USER,
+            r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+        ) as key:
+            val, _ = winreg.QueryValueEx(key, "AppsUseLightTheme")
+            return int(val) == 0
+    except Exception:
+        return False
+
+
 def launch(lang: str = "de", web: bool = False, port: int = 0) -> None:
     """Launch the desktop GUI in Edge WebView2 (or browser with web=True)."""
     api = FontSizeApi(initial_lang=lang)
@@ -322,6 +337,7 @@ def launch(lang: str = "de", web: bool = False, port: int = 0) -> None:
     import webview
 
     index_path = STATIC_DIR / "index.html"
+    bg_color = "#161614" if _detect_windows_dark_mode() else "#F4F3EF"
     window = webview.create_window(
         title="Font Size Instrument — DIN 1450 / ISO 9241-303",
         url=index_path.as_uri(),
@@ -329,7 +345,7 @@ def launch(lang: str = "de", web: bool = False, port: int = 0) -> None:
         width=1260,
         height=860,
         min_size=(960, 680),
-        background_color="#F4F3EF",
+        background_color=bg_color,
     )
     api.bind_window(window)
     webview.start(gui="edgechromium")
