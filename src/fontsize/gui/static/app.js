@@ -242,7 +242,9 @@
     const resShort = `${state.width_px}×${state.height_px}`;
     $("setup-summary").textContent =
       `${fmt(state.diagonal_in, 0)}″ · ${resShort} (${fmt(bundle.ppi_native, 1)} PPI) · ${Math.round(state.scale_factor * 100)} % · ${fmt(state.distance_cm, 0)} cm · ${state.font_name}`;
-    $("iso-pill").textContent = `${tr("card_iso_note")}: ${fmt(bundle.iso_rec.pt_ui, 1)} pt (${fmt(bundle.iso_rec.font_css_px, 0)} px)`;
+    // ISO range 20′–22′ H around the 21′ midpoint (size scales ~linearly with the small angle).
+    const iso = bundle.iso_rec;
+    $("iso-pill").textContent = `${tr("card_iso_note")}: ${fmt(iso.pt_ui * 20 / 21, 1)}–${fmt(iso.pt_ui * 22 / 21, 1)} pt (${fmt(iso.font_css_px * 20 / 21, 0)}–${fmt(iso.font_css_px * 22 / 21, 0)} px)`;
 
     ["consult", "body", "display"].forEach((role) => {
       const r = bundle[role];
@@ -456,8 +458,8 @@
     const markers = [
       { label: "Legge CPS", val: 12.0, y: compact ? 14 : 18, anchor: "end", dx: -4, color: "var(--ink-muted)" },
       { label: state.lang === "de" ? "DIN Lesetext" : "DIN Body", val: 13.0 * dinK, y: compact ? 30 : 36, anchor: "start", dx: 5, color: "var(--ink)" },
-      { label: "ISO 9241 Min", val: 16.0 * xOverCap, y: 92 + o, anchor: "end", dx: -4, color: "var(--ink-muted)" },
-      { label: state.lang === "de" ? "ISO 9241 Empf." : "ISO 9241 Rec.", val: 21.0 * xOverCap, y: 105 + o, anchor: "start", dx: 5, color: "var(--ok)" },
+      { label: "ISO 9241 Min", cap: 16.0, val: 16.0 * xOverCap, y: 92 + o, anchor: "end", dx: -4, color: "var(--ink-muted)" },
+      { label: state.lang === "de" ? "ISO 9241 Empf." : "ISO 9241 Rec.", cap: 21.0, val: 21.0 * xOverCap, y: 105 + o, anchor: "start", dx: 5, color: "var(--ok)" },
       { label: state.lang === "de" ? "DIN Schautext" : "DIN Display", val: 20.0 * dinK, y: compact ? 46 : 18, anchor: "start", dx: 5, color: "var(--ink-muted)" },
     ];
 
@@ -477,7 +479,9 @@
       .map((m) => {
         const mx = toX(m.val);
         const top = m.y < 54 + o;
-        const text = `${m.label} (${fmt(m.val, 1)}′)`;
+        const text = m.cap
+          ? `${m.label} (${fmt(m.cap, 0)}′ H ≙ ${fmt(m.val, 1)}′ x)`
+          : `${m.label} (${fmt(m.val, 1)}′)`;
         // Keep labels inside the drawing area (rough width estimate for 9.5px text).
         const tw = text.length * 9.5 * 0.56;
         let tx = mx + m.dx;
