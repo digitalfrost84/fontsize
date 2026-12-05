@@ -74,4 +74,8 @@ TLA+ models and UI invariant checks for the multi-standard comparison chart live
 
 ## License
 
-[MIT](LICENSE)
+Licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE) (`PolyForm-Noncommercial-1.0.0`) — free for personal, educational, and noncommercial use; commercial use requires a separate license from the author.
+
+Required Notice: Copyright (c) 2026 digitalfrost84 (https://github.com/digitalfrost84/fontsize)
+
+Bundled Inter Variable font files (`src/fontsize/gui/static/fonts/`) are licensed separately under the [SIL Open Font License 1.1](src/fontsize/gui/static/fonts/LICENSE-Inter-OFL.txt).
