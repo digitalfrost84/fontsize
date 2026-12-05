@@ -1166,6 +1166,10 @@ input[type="range"]::-webkit-slider-thumb:hover {
   padding: 16px 20px;
 }
 
+.guide-units {
+  margin-top: 14px;
+}
+
 .guide-synth ul {
   margin: 8px 0 0;
   padding-left: 20px;
