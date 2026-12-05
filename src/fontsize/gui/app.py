@@ -153,10 +153,27 @@ class FontSizeApi:
             "body": rec_body_pt,
             "display": max(display_h.pt_ui, 1.5 * rec_body_pt),
         }
+        # Reserve ("with headroom": long days, tired or older eyes): body at least
+        # Legge & Bigelow's 0.3 deg (18') x-height; other roles scale with body.
+        # The reserve zone ends at the ANSI/HFES 100 comfort ceiling (30' cap height).
+        x_over_cap = common["x_ratio"] / common["cap_ratio"]
+        pt_per_x_arcmin = body.pt_ui / body.x_angle_arcmin
+        res_body_pt = max(rec_body_pt, 18.0 * pt_per_x_arcmin)
+        res_scale = res_body_pt / rec_body_pt
+        reserve_pt = {
+            "consult": rec_pt["consult"] * res_scale,
+            "body": res_body_pt,
+            "display": max(rec_pt["display"], 1.5 * res_body_pt),
+        }
+        reserve_ceiling_pt = max(res_body_pt, 30.0 * x_over_cap * pt_per_x_arcmin)
         check_common = {k: v for k, v in common.items()}
         recommended = {
             role: check_font_size(value=pt, unit="ui_pt", **check_common).to_dict()
             for role, pt in rec_pt.items()
+        }
+        reserve = {
+            role: check_font_size(value=pt, unit="ui_pt", **check_common).to_dict()
+            for role, pt in reserve_pt.items()
         }
         return {
             "ppi_native": round(display.ppi_native, 2),
@@ -167,6 +184,8 @@ class FontSizeApi:
             "iso_rec": iso_rec.to_dict(),
             "legge_cps": calculate_for_preset("legge_cps", **common).to_dict(),
             "recommended": recommended,
+            "reserve": reserve,
+            "reserve_ceiling_body_pt": reserve_ceiling_pt,
         }
 
     def calculate(self, payload: Dict[str, Any]) -> Dict[str, Any]:

@@ -224,7 +224,13 @@
               <h2 id="t-rec-heading">Empfohlene Schriftgrößen für dein Setup</h2>
               <p class="answer-summary" id="setup-summary">—</p>
             </div>
-            <span class="iso-pill" id="iso-pill">ISO 9241-303: —</span>
+            <div class="profile-box">
+              <div class="segmented profile-switch" role="group" aria-label="Profile">
+                <button type="button" class="seg-btn active" data-profile="normal" id="t-profile-normal">Normal</button>
+                <button type="button" class="seg-btn" data-profile="reader" id="t-profile-reader">Viel-Leser</button>
+              </div>
+              <span class="profile-hint" id="profile-hint"></span>
+            </div>
           </div>
 
           <!-- 3 Clickable Role Cards -->
@@ -234,7 +240,7 @@
               <span class="role-kind" id="t-card-consult-kind">Empfohlen</span>
               <strong class="role-pt" id="rec-consult-pt">—</strong>
               <span class="role-px" id="rec-consult-px">—</span>
-              <span class="role-min" id="rec-consult-min">—</span>
+              <span class="role-tiers" id="rec-consult-tiers">—</span>
               <span class="role-meta" id="rec-consult-meta">—</span>
               <span class="role-desc" id="t-card-consult-desc">Menüs, Fußnoten, Labels (DIN 1450 Konsultation)</span>
             </button>
@@ -244,7 +250,7 @@
               <span class="role-kind" id="t-card-body-kind">Empfohlen</span>
               <strong class="role-pt" id="rec-body-pt">—</strong>
               <span class="role-px" id="rec-body-px">—</span>
-              <span class="role-min" id="rec-body-min">—</span>
+              <span class="role-tiers" id="rec-body-tiers">—</span>
               <span class="role-meta" id="rec-body-meta">—</span>
               <span class="role-desc" id="t-card-body-desc">Dokumente, Code, Artikel (DIN 1450 Lesetext)</span>
             </button>
@@ -254,7 +260,7 @@
               <span class="role-kind" id="t-card-display-kind">Empfohlen</span>
               <strong class="role-pt" id="rec-display-pt">—</strong>
               <span class="role-px" id="rec-display-px">—</span>
-              <span class="role-min" id="rec-display-min">—</span>
+              <span class="role-tiers" id="rec-display-tiers">—</span>
               <span class="role-meta" id="rec-display-meta">—</span>
               <span class="role-desc" id="t-card-display-desc">Titel &amp; Hervorhebungen (DIN 1450 Schautext)</span>
             </button>

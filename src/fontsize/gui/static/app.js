@@ -5,6 +5,7 @@
     lang: "de",
     themePref: localStorage.getItem("fontsize-theme") || "auto", // auto | light | dark
     mode: "recommend", // recommend | check | compare
+    profile: localStorage.getItem("fontsize-profile") || "normal", // normal | reader
     activeRole: "body", // consult | body | display
     // Step 1: Monitor
     diagonal_in: 32,
@@ -123,9 +124,8 @@
       "t-card-consult-desc": "card_consult_desc",
       "t-card-body-title": "card_body_title",
       "t-card-body-desc": "card_body_desc",
-      "t-card-consult-kind": "card_kind_rec",
-      "t-card-body-kind": "card_kind_rec",
-      "t-card-display-kind": "card_kind_rec",
+      "t-profile-normal": "profile_normal",
+      "t-profile-reader": "profile_reader",
       "t-card-display-title": "card_display_title",
       "t-card-display-desc": "card_display_desc",
       "t-check-heading": "check_heading",
@@ -248,20 +248,30 @@
     // ISO range 20′–22′ H around the 21′ midpoint (size scales ~linearly with the small angle).
     const iso = bundle.iso_rec;
     const rec = bundle.recommended || {};
-    state.recBodyPt = rec.body ? rec.body.pt_ui : null;
-    $("iso-pill").textContent = `${tr("card_iso_note")}: ${fmt(iso.pt_ui * 20 / 21, 1)}–${fmt(iso.pt_ui * 22 / 21, 1)}\u00A0pt`;
+    const reserve = bundle.reserve || {};
+    const reader = state.profile === "reader";
+    const big = reader ? reserve : rec;
+    document.querySelectorAll("[data-profile]").forEach((b) => b.classList.toggle("active", b.dataset.profile === state.profile));
+    $("profile-hint").textContent = tr(reader ? "profile_reader_hint" : "profile_normal_hint");
 
-    // Big number = recommended size; DIN 1450 minimum shown smaller below.
+    // Big number = chosen tier (Normal -> recommended, Viel-Leser -> reserve);
+    // all three tiers listed small below.
     ["consult", "body", "display"].forEach((role) => {
       const m = bundle[role];
-      const r = rec[role] || m;
+      const r = big[role] || rec[role] || m;
+      $(`t-card-${role}-kind`).textContent = tr(reader ? "tier_reserve" : "tier_rec");
       $(`rec-${role}-pt`).textContent = `${fmt(r.pt_ui, 1)} pt`;
       $(`rec-${role}-px`).textContent = `CSS ${fmt(r.font_css_px, 1)} px`;
-      $(`rec-${role}-min`).textContent = `${tr("card_min_label")} ${fmt(m.pt_ui, 1)}\u00A0pt`;
+      const t = (k, v) => `${tr(k)}\u00A0${fmt(v, 1)}`;
+      $(`rec-${role}-tiers`).textContent = [
+        t("tier_min_short", m.pt_ui),
+        rec[role] ? t("tier_rec_short", rec[role].pt_ui) : null,
+        reserve[role] ? t("tier_reserve_short", reserve[role].pt_ui) : null,
+      ].filter(Boolean).join(" · ") + "\u00A0pt";
       $(`rec-${role}-meta`).textContent = `x = ${fmt(r.x_height_mm, 2)} mm · ${fmt(r.x_angle_arcmin, 1)}′ · Print ${fmt(r.pt_physical, 1)} pt`;
     });
 
-    const activeRes = rec[state.activeRole] || bundle[state.activeRole] || bundle.body;
+    const activeRes = big[state.activeRole] || rec[state.activeRole] || bundle[state.activeRole] || bundle.body;
     const activeTitle = tr(`card_${state.activeRole}_title`);
     $("preview-active-label").textContent = `${activeTitle} · ${fmt(activeRes.pt_ui, 1)} pt (${fmt(activeRes.font_css_px, 1)} CSS px)`;
     renderVisuals(activeRes);
@@ -475,6 +485,13 @@
     const cur = res.pt_ui;
     const allPts = [cur];
     rows.forEach((r) => { allPts.push(pt(r.min)); if (r.band) { allPts.push(pt(r.band[0])); if (r.band[1]) allPts.push(pt(r.band[1])); } });
+    // Tiers for body text (same rules as the backend recommendation).
+    const tMin = pt(dinBody);
+    const tRec = Math.max(tMin, pt(H(22)));
+    const tRes = Math.max(tRec, pt(18.0));
+    const tResEnd = Math.max(tRes, pt(H(30)));
+    allPts.push(tResEnd);
+
     const span = Math.max(...allPts) - Math.min(...allPts);
     const step = span > 24 ? 4 : span > 12 ? 2 : 1;
     const lo = Math.max(0, Math.floor((Math.min(...allPts) - span * 0.15) / step) * step);
@@ -483,7 +500,9 @@
     const labelW = compact ? 0 : 150;
     const padL = compact ? 12 : labelW + 12;
     const padR = compact ? 12 : 20;
-    const top = 30;
+    const zoneTop = 30;            // tier strip
+    const zoneH = 16;
+    const top = zoneTop + zoneH + (compact ? 34 : 28);
     const rowH = compact ? 46 : 34;
     const barH = compact ? 12 : 12;
     const barOff = compact ? 22 : 11; // bar y inside row
@@ -494,6 +513,30 @@
     const xEnd = padL + barW;
 
     let out = "";
+    // Tier strip: lesbar (min) -> empfohlen -> Reserve, with what each is for.
+    const zones = [
+      { a: lo, b: tMin, fill: "var(--fail-bg)", op: 1, label: "" },
+      { a: tMin, b: tRec, fill: "var(--ok)", op: 0.18, label: de ? "lesbar" : "legible" },
+      { a: tRec, b: tRes, fill: "var(--ok)", op: 0.45, label: de ? "empfohlen" : "recommended" },
+      { a: tRes, b: tResEnd, fill: "var(--ok)", op: 0.75, label: de ? "mit Reserve" : "with reserve" },
+      { a: tResEnd, b: hi, fill: "var(--ok)", op: 0.18, label: "" },
+    ];
+    zones.forEach((z) => {
+      if (z.b <= z.a) return;
+      const x0 = X(z.a), x1 = X(z.b);
+      out += `<rect x="${x0}" y="${zoneTop}" width="${Math.max(0, x1 - x0)}" height="${zoneH}" fill="${z.fill}" opacity="${z.op}" />`;
+      if (z.label && x1 - x0 > 30) {
+        out += `<text x="${(x0 + x1) / 2}" y="${zoneTop + zoneH + 13}" text-anchor="middle" font-size="10" font-weight="600" fill="var(--ink-muted)">${z.label}</text>`;
+      }
+    });
+    [tMin, tRec, tRes].forEach((v) => {
+      const x = X(v);
+      out += `<line x1="${x}" y1="${zoneTop - 3}" x2="${x}" y2="${zoneTop + zoneH + 3}" stroke="var(--ink-muted)" stroke-width="1.5" />`;
+      out += `<text x="${x}" y="${zoneTop - 6}" text-anchor="middle" font-family="Consolas, monospace" font-size="9.5" fill="var(--ink-subtle)">${fmt(v, 1)}</text>`;
+    });
+    if (!compact) {
+      out += `<text x="12" y="${zoneTop + 12}" font-size="11" font-weight="600" fill="var(--ink)">${de ? "Stufen" : "Tiers"}<tspan font-weight="400" font-size="9.5" fill="var(--ink-subtle)"> · ${de ? "Fließtext" : "body text"}</tspan></text>`;
+    }
     // Axis ticks + grid
     for (let t = lo; t <= hi + 1e-9; t += step) {
       const x = X(t);
@@ -547,11 +590,12 @@
 
     // Current size line across all rows
     const xc = X(cur);
-    out += `<line x1="${xc}" y1="${top - 8}" x2="${xc}" y2="${top + rows.length * rowH - 4}" stroke="var(--signal)" stroke-width="2" />`;
-    const curWord = state.mode === "recommend" ? (de ? "Empfehlung" : "Recommended") : (de ? "Deine Größe" : "Your size");
+    out += `<line x1="${xc}" y1="${zoneTop - 2}" x2="${xc}" y2="${top + rows.length * rowH - 4}" stroke="var(--signal)" stroke-width="2" />`;
+    const curWord = state.mode !== "recommend" ? (de ? "Deine Größe" : "Your size")
+      : state.profile === "reader" ? (de ? "Mit Reserve" : "With reserve") : (de ? "Empfehlung" : "Recommended");
     const curLabel = `${curWord}: ${fmt(cur, 1)} pt`;
     const anchor = xc > W * 0.7 ? "end" : xc < W * 0.3 ? "start" : "middle";
-    out += `<text x="${xc}" y="${top - 12}" text-anchor="${anchor}" font-size="11" font-weight="600" fill="var(--signal-ink)">${curLabel}</text>`;
+    out += `<text x="${xc}" y="13" text-anchor="${anchor}" font-size="11" font-weight="600" fill="var(--signal-ink)">${curLabel}</text>`;
 
     svg.innerHTML = out;
 
@@ -680,6 +724,15 @@
         applyTranslations();
         populateResolutions();
         rerenderCached();
+      });
+    });
+
+    // Profile: Normal (recommended) vs. Viel-Leser (reserve)
+    document.querySelectorAll("[data-profile]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.profile = btn.dataset.profile;
+        localStorage.setItem("fontsize-profile", state.profile);
+        if (state.lastRecommend) renderRecommend(state.lastRecommend);
       });
     });
 
