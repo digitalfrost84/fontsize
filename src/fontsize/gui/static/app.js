@@ -123,6 +123,9 @@
       "t-card-consult-desc": "card_consult_desc",
       "t-card-body-title": "card_body_title",
       "t-card-body-desc": "card_body_desc",
+      "t-card-consult-kind": "card_kind_min",
+      "t-card-body-kind": "card_kind_min",
+      "t-card-display-kind": "card_kind_min",
       "t-card-display-title": "card_display_title",
       "t-card-display-desc": "card_display_desc",
       "t-check-heading": "check_heading",
@@ -244,7 +247,15 @@
       `${fmt(state.diagonal_in, 0)}″ · ${resShort} (${fmt(bundle.ppi_native, 1)} PPI) · ${Math.round(state.scale_factor * 100)} % · ${fmt(state.distance_cm, 0)} cm · ${state.font_name}`;
     // ISO range 20′–22′ H around the 21′ midpoint (size scales ~linearly with the small angle).
     const iso = bundle.iso_rec;
-    $("iso-pill").textContent = `${tr("card_iso_note")}: ${fmt(iso.pt_ui * 20 / 21, 1)}–${fmt(iso.pt_ui * 22 / 21, 1)} pt (${fmt(iso.font_css_px * 20 / 21, 0)}–${fmt(iso.font_css_px * 22 / 21, 0)} px)`;
+    const isoLoPt = iso.pt_ui * 20 / 21;
+    const isoLoPx = iso.font_css_px * 20 / 21;
+    // Consensus recommendation for body text: the DIN 1450 minimum, raised to the
+    // point where ISO 9241-303 is inside its recommended band (>= 20′ cap height).
+    const recPt = Math.max(bundle.body.pt_ui, isoLoPt);
+    const recPx = Math.max(bundle.body.font_css_px, isoLoPx);
+    $("iso-pill").textContent = `${tr("card_rec_consensus")}: ${tr("card_rec_from")} ${fmt(recPt, 1)}\u00A0pt (${fmt(recPx, 0)}\u00A0px)`;
+    $("iso-pill").title = `${tr("card_iso_note")}: ${fmt(isoLoPt, 1)}–${fmt(iso.pt_ui * 22 / 21, 1)} pt`;
+    $("rec-body-rec").textContent = `${tr("card_rec_short")} ${fmt(recPt, 1)}\u00A0pt`;
 
     ["consult", "body", "display"].forEach((role) => {
       const r = bundle[role];
