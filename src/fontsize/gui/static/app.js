@@ -122,6 +122,29 @@
       "t-viz-compare": "viz_compare",
       "th-standard": "cli_standard",
       "th-ref": "cli_ref",
+      "btn-jump-guide": "guide_jump",
+      "t-guide-title": "guide_title",
+      "t-guide-core-title": "guide_core_title",
+      "t-guide-core-body": "guide_core_body",
+      "t-guide-blog-link": "guide_blog_link",
+      "t-guide-din-title": "guide_din_title",
+      "t-guide-din-badge": "guide_din_badge",
+      "t-guide-din-body": "guide_din_body",
+      "t-guide-iso-title": "guide_iso_title",
+      "t-guide-iso-badge": "guide_iso_badge",
+      "t-guide-iso-body": "guide_iso_body",
+      "t-guide-hfes-title": "guide_hfes_title",
+      "t-guide-hfes-badge": "guide_hfes_badge",
+      "t-guide-hfes-body": "guide_hfes_body",
+      "t-guide-legge-title": "guide_legge_title",
+      "t-guide-legge-badge": "guide_legge_badge",
+      "t-guide-legge-body": "guide_legge_body",
+      "t-guide-synth-title": "guide_synth_title",
+      "t-guide-synth-1": "guide_synth_1",
+      "t-guide-synth-2": "guide_synth_2",
+      "t-guide-synth-3": "guide_synth_3",
+      "t-guide-paywall-1": "guide_paywall_note",
+      "t-guide-paywall-2": "guide_paywall_note",
     };
 
     Object.entries(textMap).forEach(([elId, key]) => {
@@ -689,6 +712,25 @@
     $("input-klv-all").addEventListener("change", (e) => {
       state.apply_klv_to_all = e.target.checked;
       recompute();
+    });
+
+    // Jump from Recommend card explainer to Standards & Sources guide
+    $("btn-jump-guide").addEventListener("click", async () => {
+      state.mode = "compare";
+      document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("active", b.dataset.mode === "compare"));
+      updateModeVisibility();
+      await recompute();
+      $("standards-guide").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+
+    // Open external reference links in the user's real default browser inside pywebview
+    document.querySelectorAll("a.ext-link").forEach((link) => {
+      link.addEventListener("click", (e) => {
+        if (hasPyWebView()) {
+          e.preventDefault();
+          apiCall("open_url", link.href);
+        }
+      });
     });
   }
 

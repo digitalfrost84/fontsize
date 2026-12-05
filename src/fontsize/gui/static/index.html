@@ -240,9 +240,12 @@
             </button>
           </div>
 
-          <p class="explainer-line" id="t-rec-explainer">
-            Stelle den pt-Wert direkt in Windows, Word oder deiner IDE ein (oder den px-Wert in CSS) — Monitorgröße und OS-Skalierung sind bereits eingerechnet.
-          </p>
+          <div class="explainer-row">
+            <p class="explainer-line" id="t-rec-explainer">
+              Stelle den pt-Wert direkt in Windows, Word oder deiner IDE ein (oder den px-Wert in CSS) — Monitorgröße und OS-Skalierung sind bereits eingerechnet.
+            </p>
+            <button type="button" class="link-btn" id="btn-jump-guide">Warum diese Werte? Normen &amp; Quellen →</button>
+          </div>
         </div>
 
         <!-- MODE 2: CHECK EXISTING SIZE -->
@@ -311,7 +314,7 @@
           </article>
         </div>
 
-        <!-- MODE 3: ALL STANDARDS TABLE -->
+        <!-- MODE 3: ALL STANDARDS TABLE + BACKGROUND GUIDE -->
         <div id="view-compare" class="hidden">
           <article class="viz-card">
             <div class="viz-header">
@@ -335,6 +338,81 @@
                 </thead>
                 <tbody id="compare-tbody"></tbody>
               </table>
+            </div>
+          </article>
+
+          <!-- Concise Standards Background & Verified Sources -->
+          <article class="viz-card" id="standards-guide">
+            <div class="viz-header">
+              <h3 id="t-guide-title">Hintergrund: Idee, Gemeinsamkeiten &amp; Unterschiede der Normen</h3>
+              <span class="viz-meta">α = 2 · arctan(h / (2 · D))</span>
+            </div>
+
+            <div class="guide-core">
+              <strong id="t-guide-core-title">Der gemeinsame Gedanke: Sehwinkel statt Punkt</strong>
+              <p id="t-guide-core-body"></p>
+              <a class="ext-link" href="https://www.imarc.com/blog/best-font-size-for-any-device" target="_blank" rel="noopener noreferrer" id="t-guide-blog-link">
+                Praxis-Erklärung: Visual Arc, Arkustangens &amp; x-Höhe (imarc.com)
+              </a>
+            </div>
+
+            <div class="guide-grid">
+              <div class="guide-card">
+                <div class="guide-card-head">
+                  <strong id="t-guide-din-title">DIN 1450:2013 (Deutschland)</strong>
+                  <span class="guide-badge" id="t-guide-din-badge">Bezug: Mittellänge (x-Höhe)</span>
+                </div>
+                <p id="t-guide-din-body"></p>
+                <div class="guide-links">
+                  <a class="ext-link" href="https://leserlich.info/zeichen/schriftgroesse" target="_blank" rel="noopener noreferrer">leserlich.info · Schriftgröße</a>
+                  <a class="ext-link" href="https://leserlich.info/schriftgroessenrechner" target="_blank" rel="noopener noreferrer">leserlich.info · Rechner</a>
+                </div>
+              </div>
+
+              <div class="guide-card">
+                <div class="guide-card-head">
+                  <strong id="t-guide-iso-title">ISO 9241-303 (International)</strong>
+                  <span class="guide-badge guide-badge-cap" id="t-guide-iso-badge">Bezug: Versalhöhe (H)</span>
+                </div>
+                <p id="t-guide-iso-body"></p>
+                <div class="guide-links">
+                  <a class="ext-link" href="https://en.wikipedia.org/wiki/ISO_9241" target="_blank" rel="noopener noreferrer">ISO 9241 · Overview</a>
+                  <span class="paywall-note" id="t-guide-paywall-1">(Normtext kostenpflichtig)</span>
+                </div>
+              </div>
+
+              <div class="guide-card">
+                <div class="guide-card-head">
+                  <strong id="t-guide-hfes-title">ANSI/HFES 100-2007 (USA)</strong>
+                  <span class="guide-badge guide-badge-cap" id="t-guide-hfes-badge">Bezug: Zeichen-/Versalhöhe (H)</span>
+                </div>
+                <p id="t-guide-hfes-body"></p>
+                <div class="guide-links">
+                  <a class="ext-link" href="https://www.hfes.org/Publications/Technical-Standards" target="_blank" rel="noopener noreferrer">HFES · Technical Standards</a>
+                  <span class="paywall-note" id="t-guide-paywall-2">(Normtext kostenpflichtig)</span>
+                </div>
+              </div>
+
+              <div class="guide-card">
+                <div class="guide-card-head">
+                  <strong id="t-guide-legge-title">Legge &amp; Bigelow (2011)</strong>
+                  <span class="guide-badge" id="t-guide-legge-badge">Bezug: Mittellänge (x-Höhe)</span>
+                </div>
+                <p id="t-guide-legge-body"></p>
+                <div class="guide-links">
+                  <a class="ext-link" href="https://jov.arvojournals.org/article.aspx?articleid=2191906" target="_blank" rel="noopener noreferrer">Journal of Vision (Open Access)</a>
+                  <a class="ext-link" href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3428264/" target="_blank" rel="noopener noreferrer">PubMed Central</a>
+                </div>
+              </div>
+            </div>
+
+            <div class="guide-synth">
+              <strong id="t-guide-synth-title">Gemeinsamkeiten &amp; Unterschiede auf einen Blick</strong>
+              <ul>
+                <li id="t-guide-synth-1"></li>
+                <li id="t-guide-synth-2"></li>
+                <li id="t-guide-synth-3"></li>
+              </ul>
             </div>
           </article>
         </div>

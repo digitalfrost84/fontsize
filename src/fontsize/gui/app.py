@@ -208,6 +208,13 @@ class FontSizeApi:
     def compute_ppi(self, diagonal_in: float, width_px: int, height_px: int) -> Dict[str, float]:
         return {"ppi": round(ppi_from_diagonal(float(diagonal_in), int(width_px), int(height_px)), 2)}
 
+    def open_url(self, url: str) -> bool:
+        """Open a verified https:// reference link in the system default browser."""
+        if not isinstance(url, str) or not url.startswith("https://"):
+            return False
+        webbrowser.open(url)
+        return True
+
     def pick_font_file(self) -> Optional[Dict[str, Any]]:
         """Open a native file dialog to measure an installed .ttf/.otf/.ttc font."""
         if self._window is None:
