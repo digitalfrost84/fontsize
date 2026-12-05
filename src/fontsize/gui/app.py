@@ -142,10 +142,12 @@ class FontSizeApi:
         # Recommended sizes (what the UI shows big). DIN 1450 only defines minimums,
         # so each role is raised to the stricter display-ergonomics value:
         #   small/UI : DIN consultation min, at least ISO 9241-303 minimum (16' cap height)
-        #   body     : DIN body min, at least ISO 9241-303 recommended range (>= 20' cap height)
+        #   body     : DIN body min, at least 22' cap height = where the ISO 9241-303
+        #              band (20'-22') meets the ANSI/HFES 100 comfort band (22'-30'),
+        #              so DIN, ISO and HFES are all satisfied at once
         #   headings : DIN display min, at least 1.5 x recommended body (DIN: >= 150 % body)
-        # Size scales linearly with the (small) visual angle, so 20' = 21' * 20/21.
-        rec_body_pt = max(body.pt_ui, iso_rec.pt_ui * 20.0 / 21.0)
+        # Size scales linearly with the (small) visual angle, so 22' = 21' * 22/21.
+        rec_body_pt = max(body.pt_ui, iso_rec.pt_ui * 22.0 / 21.0)
         rec_pt = {
             "consult": max(consult.pt_ui, iso_min.pt_ui),
             "body": rec_body_pt,

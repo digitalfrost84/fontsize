@@ -563,6 +563,12 @@
       sum.textContent = de
         ? `Mindestwert bei ${minOk} von ${rows.length} Normen erfüllt, Komfortbereich bei ${bandOk} von ${bandRows}. Alle Mindestwerte ab ${fmt(allMin, 1)} pt, alle Komfortbereiche ab ${fmt(allBand, 1)} pt.`
         : `Minimum met for ${minOk} of ${rows.length} standards, comfort range for ${bandOk} of ${bandRows}. All minimums from ${fmt(allMin, 1)} pt, all comfort ranges from ${fmt(allBand, 1)} pt.`;
+      // Upper limit: Legge & Bigelow — reading speed stays maximal up to ~2° x-height
+      // and only declines above that.
+      const upper = pt(120.0);
+      sum.textContent += de
+        ? ` Nach oben: Die Lesegeschwindigkeit bleibt laut Legge & Bigelow bis ca. 2° x-Höhe maximal und sinkt erst darüber – hier ab ca. ${fmt(upper, 0)} pt.`
+        : ` Upper end: per Legge & Bigelow reading speed stays maximal up to ~2° x-height and only drops above that – here from ~${fmt(upper, 0)} pt.`;
     }
     const leg = $("ensemble-legend");
     if (leg) {
