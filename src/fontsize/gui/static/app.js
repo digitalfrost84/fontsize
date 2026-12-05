@@ -514,12 +514,18 @@
 
     let out = "";
     // Tier strip: lesbar (min) -> empfohlen -> Reserve, with what each is for.
+    // Tier strip = OUR derivation from all rows, deliberately in its own (orange)
+    // palette. Invariants (see docs/tla/FontTiersFixed.tla): red only if every
+    // row is red; tiers never drop when the size grows; no upper cliff.
+    // Same 98 % tolerance as the rows/cards, so strip and rows flip at the same size.
+    const tAnyMinNom = Math.min(...rows.map((r) => pt(r.min)));
+    const tAnyMin = tAnyMinNom * 0.98;
     const zones = [
-      { a: lo, b: tMin, fill: "var(--fail-bg)", op: 1, label: "" },
-      { a: tMin, b: tRec, fill: "var(--ok)", op: 0.18, label: de ? "lesbar" : "legible" },
-      { a: tRec, b: tRes, fill: "var(--ok)", op: 0.45, label: de ? "empfohlen" : "recommended" },
-      { a: tRes, b: tResEnd, fill: "var(--ok)", op: 0.75, label: de ? "mit Reserve" : "with reserve" },
-      { a: tResEnd, b: hi, fill: "var(--ok)", op: 0.18, label: "" },
+      { a: lo, b: tAnyMin, fill: "var(--fail-bg)", op: 1, label: "" },
+      { a: tAnyMin, b: tMin * 0.98, fill: "var(--warn)", op: 0.35, label: de ? "teilweise" : "partial" },
+      { a: tMin * 0.98, b: tRec, fill: "var(--signal)", op: 0.26, label: de ? "lesbar" : "legible" },
+      { a: tRec, b: tRes, fill: "var(--signal)", op: 0.42, label: de ? "empfohlen" : "recommended" },
+      { a: tRes, b: hi, fill: "var(--signal)", op: 0.7, label: de ? "mit Reserve" : "with reserve" },
     ];
     zones.forEach((z) => {
       if (z.b <= z.a) return;
@@ -529,10 +535,10 @@
         out += `<text x="${(x0 + x1) / 2}" y="${zoneTop + zoneH + 13}" text-anchor="middle" font-size="10" font-weight="600" fill="var(--ink-muted)">${z.label}</text>`;
       }
     });
-    [tMin, tRec, tRes].forEach((v) => {
+    [[tAnyMin, tAnyMinNom], [tMin * 0.98, tMin], [tRec, tRec], [tRes, tRes]].forEach(([v, shown]) => {
       const x = X(v);
       out += `<line x1="${x}" y1="${zoneTop - 3}" x2="${x}" y2="${zoneTop + zoneH + 3}" stroke="var(--ink-muted)" stroke-width="1.5" />`;
-      out += `<text x="${x}" y="${zoneTop - 6}" text-anchor="middle" font-family="Consolas, monospace" font-size="9.5" fill="var(--ink-subtle)">${fmt(v, 1)}</text>`;
+      out += `<text x="${x}" y="${zoneTop - 6}" text-anchor="middle" font-family="Consolas, monospace" font-size="9.5" fill="var(--ink-subtle)">${fmt(shown, 1)}</text>`;
     });
     if (!compact) {
       out += `<text x="12" y="${zoneTop + 12}" font-size="11" font-weight="600" fill="var(--ink)">${de ? "Stufen" : "Tiers"}<tspan font-weight="400" font-size="9.5" fill="var(--ink-subtle)"> · ${de ? "Fließtext" : "body text"}</tspan></text>`;
@@ -553,9 +559,11 @@
       const xMin = X(pt(r.min));
       const xB0 = r.band ? X(pt(r.band[0])) : null;
       const xB1 = r.band ? (r.band[1] ? X(pt(r.band[1])) : xEnd) : null;
-      const minMet = cur >= pt(r.min) * 0.995;
+      // Same rule as the audit cards (calculator.py): met at >= 98 % of the
+      // threshold; a comfort band counts from its lower edge with no upper cliff.
+      const minMet = cur >= pt(r.min) * 0.98;
       // Rows without their own comfort band: meeting the minimum is all the norm asks.
-      const bandMet = r.band ? cur >= pt(r.band[0]) * 0.995 : minMet;
+      const bandMet = r.band ? cur >= pt(r.band[0]) * 0.98 : minMet;
       if (minMet) minOk++;
       if (r.band && bandMet) bandOk++;
       const status = bandMet ? "ok" : minMet ? "warn" : "fail";
@@ -573,7 +581,12 @@
       // Zones
       out += `<rect x="${padL}" y="${by}" width="${Math.max(0, xMin - padL)}" height="${barH}" fill="var(--fail-bg)" />`;
       out += `<rect x="${xMin}" y="${by}" width="${Math.max(0, xEnd - xMin)}" height="${barH}" fill="var(--ok)" opacity="0.2" />`;
-      if (r.band) out += `<rect x="${xB0}" y="${by}" width="${Math.max(2, xB1 - xB0)}" height="${barH}" fill="var(--ok)" opacity="0.6" />`;
+      if (r.band) {
+        // Comfort from the band's lower edge onwards (no cliff above it) ...
+        out += `<rect x="${xB0}" y="${by}" width="${Math.max(2, xEnd - xB0)}" height="${barH}" fill="var(--ok)" opacity="0.45" />`;
+        // ... and the standard's preferred range marked on top of it.
+        if (r.band[1]) out += `<rect x="${xB0}" y="${by}" width="${Math.max(2, xB1 - xB0)}" height="${barH}" fill="none" stroke="var(--ok)" stroke-width="2" />`;
+      }
       out += `<line x1="${xMin}" y1="${by - 3}" x2="${xMin}" y2="${by + barH + 3}" stroke="var(--ink-muted)" stroke-width="1.5" />`;
       // Current-size dot on this row
       out += `<circle cx="${X(cur)}" cy="${by + barH / 2}" r="4.5" fill="var(--${status === "warn" ? "warn" : status})" stroke="var(--bg-surface)" stroke-width="1.5" />`;
@@ -618,8 +631,8 @@
     if (leg) {
       const item = (cls, txt) => `<span class="lg"><i class="sw ${cls}"></i>${txt}</span>`;
       leg.innerHTML = de
-        ? item("sw-fail", "unter dem Mindestwert der Norm") + item("sw-min", "Mindestwert erfüllt") + item("sw-band", "Komfort-/Empfehlungsbereich der Norm") + item("sw-cur", "orange Linie: " + curWord)
-        : item("sw-fail", "below the standard's minimum") + item("sw-min", "minimum met") + item("sw-band", "the standard's comfort/recommended range") + item("sw-cur", "orange line: " + curWord);
+        ? item("sw-fail", "unter dem Mindestwert") + item("sw-min", "Mindestwert erfüllt") + item("sw-band", "Komfortbereich der Norm") + item("sw-pref", "von der Norm bevorzugt") + item("sw-tier", "Stufen: unsere Ableitung aus allen Normen") + item("sw-cur", "orange Linie: " + curWord)
+        : item("sw-fail", "below the minimum") + item("sw-min", "minimum met") + item("sw-band", "the standard's comfort range") + item("sw-pref", "preferred by the standard") + item("sw-tier", "tiers: our derivation from all standards") + item("sw-cur", "orange line: " + curWord);
     }
   }
 
