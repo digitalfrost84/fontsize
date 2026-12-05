@@ -59,6 +59,9 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "tier_rec_short": "Empf.",
         "tier_reserve_short": "Reserve",
         "card_active_hint": "Klicke auf eine Karte, um sie unten 1:1 zu sehen",
+        "font_range_title": "Bereich über gängige Schriften (Einfluss der x-Höhe)",
+        "font_range_large_x": "große x-Höhe · kleiner pt",
+        "font_range_small_x": "kleine x-Höhe · größerer pt",
         # Check mode verdict
         "check_heading": "Deine Schriftgröße prüfen",
         "check_size_hint": "Aktuelle Größe und Einheit wählen — Vorschau und Normen-Abgleich aktualisieren sich live.",
@@ -222,6 +225,9 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "tier_rec_short": "Rec.",
         "tier_reserve_short": "Reserve",
         "card_active_hint": "Click any card to inspect it 1:1 below",
+        "font_range_title": "Range across common typefaces (x-height effect)",
+        "font_range_large_x": "tall x-height · smaller pt",
+        "font_range_small_x": "compact x-height · larger pt",
         # Check mode verdict
         "check_heading": "Check Your Font Size",
         "check_size_hint": "Enter your current size and unit — preview and standards audit update live.",
