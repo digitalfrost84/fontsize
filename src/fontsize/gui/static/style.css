@@ -1070,7 +1070,46 @@ input[type="range"]::-webkit-slider-thumb:hover {
 @media (max-width: 1020px) {
   .workspace { grid-template-columns: 1fr; }
   .control-panel { border-right: none; border-bottom: 1px solid var(--border); }
-  .role-cards { grid-template-columns: 1fr; }
   .audit-grid { grid-template-columns: repeat(2, 1fr); }
   .guide-grid { grid-template-columns: 1fr; }
+}
+
+/* --- Phones: compact result cards, touch-sized controls, no sideways scroll --- */
+@media (max-width: 640px) {
+  .topbar { flex-wrap: wrap; padding: 10px 14px; gap: 10px; }
+  .topbar-controls { width: 100%; }
+  .topbar-controls .segmented:first-child { flex: 1; }
+  .topbar-controls .segmented:first-child .seg-btn { flex: 1; }
+  .seg-btn { padding: 8px 8px; font-size: 13px; }
+  .chip { padding: 7px 11px; font-size: 13px; }
+
+  /* 16px keeps iOS Safari from zooming into focused inputs */
+  input[type="number"], select { font-size: 16px; padding: 8px 10px; }
+  .num-unit input { width: 84px; padding: 5px 8px; }
+  input[type="range"] { height: 3px; margin: 12px 0 6px; }
+  input[type="range"]::-webkit-slider-thumb { width: 24px; height: 24px; }
+
+  .control-panel { padding: 14px; }
+  .readout-area { padding: 14px; gap: 10px; }
+
+  .answer-header { flex-direction: column; gap: 6px; margin-bottom: 8px; }
+  .iso-pill { white-space: normal; }
+
+  .role-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .role-card { padding: 8px 8px 9px; gap: 2px; border-top-width: 3px; }
+  .role-tag { font-size: 9.5px; letter-spacing: 0.03em; line-height: 1.2; min-height: 2.4em; }
+  .role-pt { font-size: 20px; }
+  .role-px { font-size: 10.5px; }
+  .role-meta, .role-desc { display: none; }
+
+  .viz-card { padding: 10px 12px; }
+  .viz-header { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .specimen-canvas { padding: 14px 12px; }
+
+  .audit-grid { gap: 6px; }
+  .audit-top { flex-direction: column; align-items: flex-start; gap: 3px; }
+
+  .verdict-card { flex-direction: column; align-items: flex-start; }
+  .verdict-metrics { width: 100%; justify-content: space-between; }
+  .verdict-metrics > div { align-items: flex-start; }
 }

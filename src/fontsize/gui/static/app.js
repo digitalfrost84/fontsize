@@ -336,15 +336,27 @@
     `;
   }
 
+  // Draw SVGs in the container's real pixel width (1 user unit = 1 CSS px), so
+  // labels keep their size on phones instead of shrinking with a fixed viewBox.
+  function svgWidth(svg) {
+    const w = Math.round((svg.parentElement && svg.parentElement.clientWidth) || 0);
+    return w > 0 ? Math.max(300, Math.min(760, w)) : 760;
+  }
+
   // --- Visual 2: Eye <-> Display Optical Geometry ---
   function renderGeometrySVG(res) {
     const svg = $("svg-geometry");
-    const W = 760;
-    const H = 190;
+    const W = svgWidth(svg);
+    const compact = W < 560;
+    // Hd = drawing height; on narrow screens the angle labels move below the
+    // drawing (H grows) because there is no room beside the cone.
+    const Hd = 190;
+    const H = compact ? Hd + 44 : Hd;
     const cy = 96;
-    const eyeX = 68;
-    const minDispX = 240;
-    const maxDispX = 610;
+    const eyeX = compact ? 46 : 68;
+    const maxDispX = W - (compact ? 112 : 150);
+    const minDispX = eyeX + (maxDispX - eyeX) * 0.32;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
 
     const clampedD = Math.min(150, Math.max(30, res.distance_cm));
     const dispX = minDispX + ((clampedD - 30) / (150 - 30)) * (maxDispX - minDispX);
@@ -363,8 +375,13 @@
     const arcY1 = cy - arcRadius * Math.sin(coneAngleRad);
     const arcY2 = cy + arcRadius * Math.sin(coneAngleRad);
     const angleLabelX = Math.max(eyeX + 64, (eyeX + dispX) / 2);
-    const topLabelY = Math.max(18, cy - capHalfPx - 12);
-    const botLabelY = Math.min(H - 34, cy + capHalfPx + 17);
+    const topLabelY = compact ? Hd + 20 : Math.max(18, cy - capHalfPx - 12);
+    const botLabelY = compact ? Hd + 38 : Math.min(Hd - 34, cy + capHalfPx + 17);
+    const angleX = compact ? 14 : angleLabelX;
+    const angleAnchor = compact ? "start" : "middle";
+    // Keep "H = … mm" clear of the "(… px)" line when the cone is small.
+    const xLabelY = cy - xHalfPx + 4;
+    const capLabelY = Math.max(cy + capHalfPx - 2, xLabelY + 30);
 
     svg.innerHTML = `
       <line x1="20" y1="${cy}" x2="${W - 20}" y2="${cy}" stroke="var(--grid-line)" stroke-width="1" />
@@ -378,10 +395,10 @@
       <line x1="${eyeX}" y1="${cy}" x2="${dispX}" y2="${cy + xHalfPx}" stroke="var(--signal)" stroke-width="1.5" />
 
       <path d="M ${arcX} ${arcY1} A ${arcRadius} ${arcRadius} 0 0 1 ${arcX} ${arcY2}" fill="none" stroke="var(--signal)" stroke-width="1.5" />
-      <text x="${angleLabelX}" y="${topLabelY}" text-anchor="middle" font-family="Consolas, monospace" font-size="11.5" font-weight="600" fill="var(--signal-ink)">
+      <text x="${angleX}" y="${topLabelY}" text-anchor="${angleAnchor}" font-family="Consolas, monospace" font-size="11.5" font-weight="600" fill="var(--signal-ink)">
         αₓ = ${fmt(res.x_angle_arcmin, 1)}′ (${fmt(res.x_angle_deg, 2)}°)
       </text>
-      <text x="${angleLabelX}" y="${botLabelY}" text-anchor="middle" font-family="Consolas, monospace" font-size="10.5" fill="var(--ink-muted)">
+      <text x="${angleX}" y="${botLabelY}" text-anchor="${angleAnchor}" font-family="Consolas, monospace" font-size="10.5" fill="var(--ink-muted)">
         α_H = ${fmt(res.cap_angle_arcmin, 1)}′ (${fmt(res.cap_angle_deg, 2)}°)
       </text>
 
@@ -391,26 +408,26 @@
       <circle cx="${eyeX - 6.5}" cy="${cy - 1.5}" r="1.2" fill="var(--bg-surface)" />
       <text x="${eyeX - 10}" y="${cy + 30}" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--ink-muted)">${tr("viz_eye")}</text>
 
-      <line x1="${dispX}" y1="20" x2="${dispX}" y2="${H - 28}" stroke="var(--ink)" stroke-width="2" />
+      <line x1="${dispX}" y1="20" x2="${dispX}" y2="${Hd - 28}" stroke="var(--ink)" stroke-width="2" />
       <line x1="${dispX + 6}" y1="${cy - capHalfPx}" x2="${dispX + 6}" y2="${cy + capHalfPx}" stroke="var(--ink-muted)" stroke-width="3" />
       <line x1="${dispX}" y1="${cy - xHalfPx}" x2="${dispX}" y2="${cy + xHalfPx}" stroke="var(--signal)" stroke-width="4" />
 
-      <text x="${dispX + 16}" y="${cy - xHalfPx + 4}" font-family="Consolas, monospace" font-size="11.5" font-weight="600" fill="var(--signal-ink)">
+      <text x="${dispX + 16}" y="${xLabelY}" font-family="Consolas, monospace" font-size="11.5" font-weight="600" fill="var(--signal-ink)">
         x = ${fmt(res.x_height_mm, 2)} mm
       </text>
-      <text x="${dispX + 16}" y="${cy - xHalfPx + 18}" font-family="Consolas, monospace" font-size="10.5" fill="var(--ink-muted)">
+      <text x="${dispX + 16}" y="${xLabelY + 14}" font-family="Consolas, monospace" font-size="10.5" fill="var(--ink-muted)">
         (${fmt(res.x_height_dev_px, 1)} px)
       </text>
-      <text x="${dispX + 16}" y="${cy + capHalfPx - 2}" font-family="Consolas, monospace" font-size="10.5" fill="var(--ink-muted)">
+      <text x="${dispX + 16}" y="${capLabelY}" font-family="Consolas, monospace" font-size="10.5" fill="var(--ink-muted)">
         H = ${fmt(res.cap_height_mm, 2)} mm
       </text>
       <text x="${dispX}" y="13" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--ink-muted)">${tr("viz_display")}</text>
 
-      <line x1="${eyeX}" y1="${H - 16}" x2="${dispX}" y2="${H - 16}" stroke="var(--ink)" stroke-width="1" />
-      <line x1="${eyeX}" y1="${H - 21}" x2="${eyeX}" y2="${H - 11}" stroke="var(--ink)" stroke-width="1" />
-      <line x1="${dispX}" y1="${H - 21}" x2="${dispX}" y2="${H - 11}" stroke="var(--ink)" stroke-width="1" />
-      <rect x="${(eyeX + dispX) / 2 - 44}" y="${H - 25}" width="88" height="17" fill="var(--bg-surface)" />
-      <text x="${(eyeX + dispX) / 2}" y="${H - 12}" text-anchor="middle" font-family="Consolas, monospace" font-size="11" font-weight="600" fill="var(--ink)">
+      <line x1="${eyeX}" y1="${Hd - 16}" x2="${dispX}" y2="${Hd - 16}" stroke="var(--ink)" stroke-width="1" />
+      <line x1="${eyeX}" y1="${Hd - 21}" x2="${eyeX}" y2="${Hd - 11}" stroke="var(--ink)" stroke-width="1" />
+      <line x1="${dispX}" y1="${Hd - 21}" x2="${dispX}" y2="${Hd - 11}" stroke="var(--ink)" stroke-width="1" />
+      <rect x="${(eyeX + dispX) / 2 - 44}" y="${Hd - 25}" width="88" height="17" fill="var(--bg-surface)" />
+      <text x="${(eyeX + dispX) / 2}" y="${Hd - 12}" text-anchor="middle" font-family="Consolas, monospace" font-size="11" font-weight="600" fill="var(--ink)">
         D = ${fmt(res.distance_cm, 0)} cm
       </text>
     `;
@@ -419,9 +436,14 @@
   // --- Visual 3: Standards Spectrum ---
   function renderSpectrumSVG(res) {
     const svg = $("svg-spectrum");
-    const W = 760;
-    const padL = 24;
-    const padR = 24;
+    const W = svgWidth(svg);
+    // Compact layout: every marker label gets its own row so nothing collides.
+    const compact = W < 560;
+    const o = compact ? 26 : 0;
+    const H = compact ? 140 : 112;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    const padL = compact ? 16 : 24;
+    const padR = compact ? 16 : 24;
     const barW = W - padL - padR;
     const minA = 6;
     const maxA = 36;
@@ -432,21 +454,21 @@
     const dinK = ({ good: 0.7, medium: 0.85, poor: 1.0 }[res.lighting] || 0.7) / res.visus;
 
     const markers = [
-      { label: "Legge CPS", val: 12.0, y: 18, anchor: "end", dx: -4, color: "var(--ink-muted)" },
-      { label: state.lang === "de" ? "DIN Lesetext" : "DIN Body", val: 13.0 * dinK, y: 36, anchor: "start", dx: 5, color: "var(--ink)" },
-      { label: "ISO 9241 Min", val: 16.0 * xOverCap, y: 92, anchor: "end", dx: -4, color: "var(--ink-muted)" },
-      { label: state.lang === "de" ? "ISO 9241 Empf." : "ISO 9241 Rec.", val: 21.0 * xOverCap, y: 105, anchor: "start", dx: 5, color: "var(--ok)" },
-      { label: state.lang === "de" ? "DIN Schautext" : "DIN Display", val: 20.0 * dinK, y: 18, anchor: "start", dx: 5, color: "var(--ink-muted)" },
+      { label: "Legge CPS", val: 12.0, y: compact ? 14 : 18, anchor: "end", dx: -4, color: "var(--ink-muted)" },
+      { label: state.lang === "de" ? "DIN Lesetext" : "DIN Body", val: 13.0 * dinK, y: compact ? 30 : 36, anchor: "start", dx: 5, color: "var(--ink)" },
+      { label: "ISO 9241 Min", val: 16.0 * xOverCap, y: 92 + o, anchor: "end", dx: -4, color: "var(--ink-muted)" },
+      { label: state.lang === "de" ? "ISO 9241 Empf." : "ISO 9241 Rec.", val: 21.0 * xOverCap, y: 105 + o, anchor: "start", dx: 5, color: "var(--ok)" },
+      { label: state.lang === "de" ? "DIN Schautext" : "DIN Display", val: 20.0 * dinK, y: compact ? 46 : 18, anchor: "start", dx: 5, color: "var(--ink-muted)" },
     ];
 
-    const ticks = [6, 10, 12, 16, 20, 24, 30, 36];
+    const ticks = compact ? [6, 12, 16, 20, 24, 30, 36] : [6, 10, 12, 16, 20, 24, 30, 36];
     const currentX = toX(res.x_angle_arcmin);
 
     const tickMarkup = ticks
       .map(
         (tk) => `
-        <line x1="${toX(tk)}" y1="54" x2="${toX(tk)}" y2="68" stroke="var(--ink-subtle)" stroke-width="1" />
-        <text x="${toX(tk)}" y="79" text-anchor="middle" font-family="Consolas, monospace" font-size="9.5" fill="var(--ink-subtle)">${tk}′</text>
+        <line x1="${toX(tk)}" y1="${54 + o}" x2="${toX(tk)}" y2="${68 + o}" stroke="var(--ink-subtle)" stroke-width="1" />
+        <text x="${toX(tk)}" y="${79 + o}" text-anchor="middle" font-family="Consolas, monospace" font-size="9.5" fill="var(--ink-subtle)">${tk}′</text>
       `
       )
       .join("");
@@ -454,23 +476,29 @@
     const markerMarkup = markers
       .map((m) => {
         const mx = toX(m.val);
-        const top = m.y < 54;
+        const top = m.y < 54 + o;
+        const text = `${m.label} (${fmt(m.val, 1)}′)`;
+        // Keep labels inside the drawing area (rough width estimate for 9.5px text).
+        const tw = text.length * 9.5 * 0.56;
+        let tx = mx + m.dx;
+        if (m.anchor === "end" && tx - tw < 2) tx = 2 + tw;
+        if (m.anchor === "start" && tx + tw > W - 2) tx = W - 2 - tw;
         return `
-          <line x1="${mx}" y1="${top ? m.y + 3 : 66}" x2="${mx}" y2="${top ? 54 : m.y - 9}" stroke="${m.color}" stroke-width="1" stroke-dasharray="2 2" />
-          <text x="${mx + m.dx}" y="${m.y}" text-anchor="${m.anchor}" font-size="9.5" fill="${m.color}">${m.label} (${fmt(m.val, 1)}′)</text>
+          <line x1="${mx}" y1="${top ? m.y + 3 : 66 + o}" x2="${mx}" y2="${top ? 54 + o : m.y - 9}" stroke="${m.color}" stroke-width="1" stroke-dasharray="2 2" />
+          <text x="${tx}" y="${m.y}" text-anchor="${m.anchor}" font-size="9.5" fill="${m.color}">${text}</text>
         `;
       })
       .join("");
 
     svg.innerHTML = `
-      <rect x="${padL}" y="56" width="${toX(12) - padL}" height="8" fill="var(--fail-bg)" />
-      <rect x="${toX(12)}" y="56" width="${toX(18) - toX(12)}" height="8" fill="var(--ok-bg)" />
-      <rect x="${toX(18)}" y="56" width="${padL + barW - toX(18)}" height="8" fill="var(--bg-recess)" />
-      <rect x="${padL}" y="56" width="${barW}" height="8" fill="none" stroke="var(--border-strong)" stroke-width="1" />
+      <rect x="${padL}" y="${56 + o}" width="${toX(12) - padL}" height="8" fill="var(--fail-bg)" />
+      <rect x="${toX(12)}" y="${56 + o}" width="${toX(18) - toX(12)}" height="8" fill="var(--ok-bg)" />
+      <rect x="${toX(18)}" y="${56 + o}" width="${padL + barW - toX(18)}" height="8" fill="var(--bg-recess)" />
+      <rect x="${padL}" y="${56 + o}" width="${barW}" height="8" fill="none" stroke="var(--border-strong)" stroke-width="1" />
       ${tickMarkup}
       ${markerMarkup}
-      <line x1="${currentX}" y1="47" x2="${currentX}" y2="72" stroke="var(--signal)" stroke-width="2.5" />
-      <circle cx="${currentX}" cy="60" r="4.5" fill="var(--signal)" stroke="var(--bg-surface)" stroke-width="1.5" />
+      <line x1="${currentX}" y1="${47 + o}" x2="${currentX}" y2="${72 + o}" stroke="var(--signal)" stroke-width="2.5" />
+      <circle cx="${currentX}" cy="${60 + o}" r="4.5" fill="var(--signal)" stroke="var(--bg-surface)" stroke-width="1.5" />
     `;
   }
 
@@ -550,6 +578,12 @@
     });
   }
 
+  function rerenderCached() {
+    if (state.mode === "recommend" && state.lastRecommend) renderRecommend(state.lastRecommend);
+    else if (state.mode === "check" && state.lastCheck) renderCheck(state.lastCheck);
+    else if (state.mode === "compare" && state.lastCompare) renderCompare(state.lastCompare);
+  }
+
   function wireEvents() {
     // Top mode tabs
     document.querySelectorAll("[data-mode]").forEach((btn) => {
@@ -568,9 +602,7 @@
         document.querySelectorAll("[data-lang]").forEach((b) => b.classList.toggle("active", b === btn));
         applyTranslations();
         populateResolutions();
-        if (state.mode === "recommend" && state.lastRecommend) renderRecommend(state.lastRecommend);
-        else if (state.mode === "check" && state.lastCheck) renderCheck(state.lastCheck);
-        else if (state.mode === "compare" && state.lastCompare) renderCompare(state.lastCompare);
+        rerenderCached();
       });
     });
 
@@ -580,6 +612,18 @@
     });
     darkMedia.addEventListener("change", () => {
       if (state.themePref === "auto") applyTheme("auto");
+    });
+
+    // Re-draw the SVGs at the new width (phone rotation, window resize).
+    let resizeTimer = null;
+    let lastWidth = window.innerWidth;
+    window.addEventListener("resize", () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        if (window.innerWidth === lastWidth) return;
+        lastWidth = window.innerWidth;
+        rerenderCached();
+      }, 150);
     });
 
     // Clickable recommendation cards (select which role is shown 1:1 below)
