@@ -86,7 +86,7 @@ class FontSizeApi:
         }
 
     def _font_from_payload(self, payload: Dict[str, Any]) -> FontMetrics:
-        font_id = str(payload.get("font_id", "segoe_ui"))
+        font_id = str(payload.get("font_id", "arial"))
         try:
             return get_font(font_id)
         except KeyError:
@@ -292,6 +292,7 @@ def _run_web_fallback(api: FontSizeApi, port: int = 0) -> None:
         ".css": "text/css; charset=utf-8",
         ".js": "application/javascript; charset=utf-8",
         ".svg": "image/svg+xml",
+        ".woff2": "font/woff2",
     }
 
     class Handler(BaseHTTPRequestHandler):

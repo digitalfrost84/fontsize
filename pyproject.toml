@@ -32,7 +32,7 @@ fontsize-gui = "fontsize.gui.app:launch"
 where = ["src"]
 
 [tool.setuptools.package-data]
-"fontsize.gui" = ["static/*"]
+"fontsize.gui" = ["static/*", "static/fonts/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -649,7 +649,7 @@
   }
 
   function fontFromPayload(payload) {
-    const fid = String(payload.font_id || "segoe_ui");
+    const fid = String(payload.font_id || "arial");
     if (FONT_MAP[fid]) return FONT_MAP[fid];
     return {
       id: "custom",

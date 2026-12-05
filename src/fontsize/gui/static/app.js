@@ -16,11 +16,11 @@
     // Step 2: Distance
     distance_cm: 70,
     // Step 3: Font
-    font_id: "segoe_ui",
-    font_name: "Segoe UI",
-    css_family: "'Segoe UI', system-ui, sans-serif",
-    x_ratio: 0.5,
-    cap_ratio: 0.7,
+    font_id: "arial",
+    font_name: "Arial",
+    css_family: "Arial, Helvetica, sans-serif",
+    x_ratio: 0.519,
+    cap_ratio: 0.716,
     // Fine-tuning
     visus: 0.7,
     lighting: "good",
