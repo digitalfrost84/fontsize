@@ -86,7 +86,7 @@ class FontSizeApi:
         }
 
     def _font_from_payload(self, payload: Dict[str, Any]) -> FontMetrics:
-        font_id = str(payload.get("font_id", "arial"))
+        font_id = str(payload.get("font_id", "typical"))
         try:
             return get_font(font_id)
         except KeyError:

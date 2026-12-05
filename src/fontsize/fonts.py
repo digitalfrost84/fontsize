@@ -29,6 +29,7 @@ class FontMetrics:
 # Curated x-height and cap-height ratios (unitsPerEm normalized).
 # Includes classic Windows/macOS fonts and modern UI/code fonts.
 FONTS: Dict[str, FontMetrics] = {
+    "typical": FontMetrics("typical", "Typical Fonts (Median · 0.50 / 0.70)", "sans", 0.500, 0.700, "'Inter', Arial, system-ui, sans-serif"),
     "generic": FontMetrics("generic", "Standard / Generic (0.47 / 0.70)", "sans", 0.470, 0.700, "system-ui, sans-serif"),
     "inter": FontMetrics("inter", "Inter", "sans", 0.545, 0.727, "'Inter', system-ui, sans-serif"),
     "segoe_ui": FontMetrics("segoe_ui", "Segoe UI", "sans", 0.500, 0.700, "'Segoe UI', system-ui, sans-serif"),

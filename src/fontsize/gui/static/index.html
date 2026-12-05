@@ -154,7 +154,7 @@
           <div class="group-header">
             <span class="group-index">03</span>
             <h2 id="t-step-font">Schriftart</h2>
-            <span class="header-readout" id="live-font-ratio">x 0,52 · H 0,72</span>
+            <span class="header-readout" id="live-font-ratio">x 0,50 · H 0,70</span>
           </div>
 
           <div class="font-row">
@@ -195,11 +195,11 @@
             <div class="field-row">
               <label class="field">
                 <span class="field-label" id="t-label-x-ratio">Mittellänge (x / em)</span>
-                <input type="number" id="input-x-ratio" value="0.519" min="0.25" max="0.85" step="0.005" />
+                <input type="number" id="input-x-ratio" value="0.500" min="0.25" max="0.85" step="0.005" />
               </label>
               <label class="field">
                 <span class="field-label" id="t-label-cap-ratio">Versalhöhe (H / em)</span>
-                <input type="number" id="input-cap-ratio" value="0.716" min="0.40" max="0.95" step="0.005" />
+                <input type="number" id="input-cap-ratio" value="0.700" min="0.40" max="0.95" step="0.005" />
               </label>
             </div>
 
@@ -231,33 +231,36 @@
 
           <div class="role-cards" id="role-cards">
             <button type="button" class="role-card" data-role="consult">
-              <span class="role-tag" id="t-card-consult-title">Kleintext &amp; UI</span>
-              <span class="role-kind" id="t-card-consult-kind">Empfohlen</span>
+              <span class="role-head">
+                <span class="role-tag" id="t-card-consult-title">Kleintext &amp; UI</span>
+                <span class="role-kind" id="t-card-consult-kind">Empfohlen</span>
+              </span>
               <strong class="role-pt" id="rec-consult-pt">—</strong>
               <span class="role-px" id="rec-consult-px">—</span>
               <span class="role-tiers" id="rec-consult-tiers">—</span>
-              <span class="role-meta" id="rec-consult-meta">—</span>
-              <span class="role-desc" id="t-card-consult-desc">Menüs, Fußnoten, Labels (DIN 1450 Konsultation)</span>
+              <span class="role-desc" id="t-card-consult-desc">Menüs, Fußnoten, Labels</span>
             </button>
 
             <button type="button" class="role-card active" data-role="body">
-              <span class="role-tag" id="t-card-body-title">Fließtext &amp; Lesen</span>
-              <span class="role-kind" id="t-card-body-kind">Empfohlen</span>
+              <span class="role-head">
+                <span class="role-tag" id="t-card-body-title">Fließtext &amp; Lesen</span>
+                <span class="role-kind" id="t-card-body-kind">Empfohlen</span>
+              </span>
               <strong class="role-pt" id="rec-body-pt">—</strong>
               <span class="role-px" id="rec-body-px">—</span>
               <span class="role-tiers" id="rec-body-tiers">—</span>
-              <span class="role-meta" id="rec-body-meta">—</span>
-              <span class="role-desc" id="t-card-body-desc">Dokumente, Code, Artikel (DIN 1450 Lesetext)</span>
+              <span class="role-desc" id="t-card-body-desc">Dokumente, Code, Artikel</span>
             </button>
 
             <button type="button" class="role-card" data-role="display">
-              <span class="role-tag" id="t-card-display-title">Überschriften</span>
-              <span class="role-kind" id="t-card-display-kind">Empfohlen</span>
+              <span class="role-head">
+                <span class="role-tag" id="t-card-display-title">Überschriften</span>
+                <span class="role-kind" id="t-card-display-kind">Empfohlen</span>
+              </span>
               <strong class="role-pt" id="rec-display-pt">—</strong>
               <span class="role-px" id="rec-display-px">—</span>
               <span class="role-tiers" id="rec-display-tiers">—</span>
-              <span class="role-meta" id="rec-display-meta">—</span>
-              <span class="role-desc" id="t-card-display-desc">Titel &amp; Hervorhebungen (DIN 1450 Schautext)</span>
+              <span class="role-desc" id="t-card-display-desc">Titel &amp; Hervorhebungen</span>
             </button>
           </div>
 
@@ -266,25 +269,6 @@
               Stelle den pt-Wert direkt in Windows, Word oder deiner IDE ein (oder den px-Wert in CSS) — Monitorgröße und OS-Skalierung sind bereits eingerechnet.
             </p>
             <button type="button" class="link-btn" id="btn-jump-guide">Warum diese Werte? Normen &amp; Quellen →</button>
-          </div>
-
-          <!-- Font Proportion Range (context across typical typefaces) -->
-          <div class="font-range-card" id="font-range-card">
-            <div class="font-range-head">
-              <span class="font-range-title" id="t-font-range-title">Bereich über gängige Schriften (Einfluss der x-Höhe)</span>
-              <span class="font-range-readout" id="font-range-readout">—</span>
-            </div>
-            <div class="font-range-track-wrap">
-              <div class="font-range-track" id="font-range-track">
-                <div class="font-range-band" id="font-range-band"></div>
-                <div class="font-range-marker" id="font-range-marker"></div>
-              </div>
-              <div class="font-range-ends">
-                <span id="t-font-range-large-x">große x-Höhe · kleiner pt</span>
-                <span id="t-font-range-small-x">kleine x-Höhe · größerer pt</span>
-              </div>
-            </div>
-            <div class="chip-row font-range-chips" id="font-range-chips"></div>
           </div>
         </div>
 

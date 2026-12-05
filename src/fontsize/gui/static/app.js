@@ -16,11 +16,11 @@
     // Step 2: Distance
     distance_cm: 70,
     // Step 3: Font
-    font_id: "arial",
-    font_name: "Arial",
-    css_family: "Arial, Helvetica, sans-serif",
-    x_ratio: 0.519,
-    cap_ratio: 0.716,
+    font_id: "typical",
+    font_name: "Gängige Schriften (Mitte)",
+    css_family: "'Inter', Arial, system-ui, sans-serif",
+    x_ratio: 0.5,
+    cap_ratio: 0.7,
     // Fine-tuning
     visus: 0.7,
     lighting: "good",
@@ -170,9 +170,6 @@
       "t-guide-paywall-1": "guide_paywall_note",
       "t-guide-paywall-2": "guide_paywall_note",
       "t-footer-local": "footer_local",
-      "t-font-range-title": "font_range_title",
-      "t-font-range-large-x": "font_range_large_x",
-      "t-font-range-small-x": "font_range_small_x",
     };
 
     Object.entries(textMap).forEach(([elId, key]) => {
@@ -202,6 +199,10 @@
     sel.value = state.res_preset;
   }
 
+  function fontDisplayName(f) {
+    return f.id === "typical" ? tr("font_typical_label") : f.name;
+  }
+
   function populateFonts() {
     ["input-font", "input-check-font"].forEach((id) => {
       const sel = $(id);
@@ -210,18 +211,20 @@
       state.fonts.forEach((f) => {
         const opt = document.createElement("option");
         opt.value = f.id;
-        opt.textContent = f.name;
+        opt.textContent = fontDisplayName(f);
         sel.appendChild(opt);
       });
       sel.value = state.font_id;
     });
+    const cur = state.fonts.find((x) => x.id === state.font_id);
+    if (cur) state.font_name = fontDisplayName(cur);
   }
 
   function selectFontById(fontId) {
     const f = state.fonts.find((x) => x.id === fontId);
     if (!f) return;
     state.font_id = f.id;
-    state.font_name = f.name;
+    state.font_name = fontDisplayName(f);
     state.css_family = f.css_family;
     state.x_ratio = f.x_ratio;
     state.cap_ratio = f.cap_ratio;
@@ -335,6 +338,44 @@
     return `${fmt(state.diagonal_in, 0)}″ · ${resShort} (${fmt(ppiNative, 1)} PPI) · ${Math.round(state.scale_factor * 100)} % · ${fmt(state.distance_cm, 0)} cm · ${state.font_name}`;
   }
 
+  // Everyday web/office typefaces defining the real-world x-height/cap-height spread
+  const TYPICAL_FONT_IDS = ["inter", "arial", "segoe_ui", "georgia", "times", "calibri"];
+
+  function typicalRoleSpread(bundle, role) {
+    const ptPerBodyMm = bundle.body.pt_ui / bundle.body.font_body_mm;
+    const cssPerPt = bundle.body.font_css_px / bundle.body.pt_ui;
+    const fonts = TYPICAL_FONT_IDS.map((id) => state.fonts.find((f) => f.id === id)).filter(Boolean);
+    if (!fonts.length) return null;
+
+    const mins = [];
+    const recs = [];
+    const ress = [];
+    fonts.forEach((f) => {
+      const cMin = (bundle.consult.x_height_mm / f.x_ratio) * ptPerBodyMm;
+      const bMin = (bundle.body.x_height_mm / f.x_ratio) * ptPerBodyMm;
+      const dMin = (bundle.display.x_height_mm / f.x_ratio) * ptPerBodyMm;
+      const iso16 = ((bundle.iso_rec.cap_height_mm * (16.0 / 21.0)) / f.cap_ratio) * ptPerBodyMm;
+      const iso22 = ((bundle.iso_rec.cap_height_mm * (22.0 / 21.0)) / f.cap_ratio) * ptPerBodyMm;
+      const legge18 = ((bundle.legge_cps.x_height_mm * (18.0 / 12.0)) / f.x_ratio) * ptPerBodyMm;
+      const recBody = Math.max(bMin, iso22);
+      const rec = { consult: Math.max(cMin, iso16), body: recBody, display: Math.max(dMin, 1.5 * recBody) };
+      const resBody = Math.max(recBody, legge18);
+      const resScale = resBody / recBody;
+      const res = { consult: rec.consult * resScale, body: resBody, display: Math.max(rec.display, 1.5 * resBody) };
+      mins.push(role === "consult" ? cMin : role === "display" ? dMin : bMin);
+      recs.push(rec[role]);
+      ress.push(res[role]);
+    });
+
+    const span = (arr) => [Math.min(...arr), Math.max(...arr)];
+    return {
+      min: span(mins),
+      rec: span(recs),
+      res: span(ress),
+      cssPerPt,
+    };
+  }
+
   // --- Render 3 Recommendation Cards + Selected Visuals ---
   function renderRecommend(bundle) {
     state.lastRecommend = bundle;
@@ -345,114 +386,48 @@
     const reserve = bundle.reserve || {};
     const reader = state.profile === "reader";
     const big = reader ? reserve : rec;
+    const isTypical = state.font_id === "typical";
     document.querySelectorAll("[data-profile]").forEach((b) => b.classList.toggle("active", b.dataset.profile === state.profile));
     $("profile-hint").textContent = tr(reader ? "profile_reader_hint" : "profile_normal_hint");
 
+    let activeSpread = null;
     ["consult", "body", "display"].forEach((role) => {
       const m = bundle[role];
       const r = big[role] || rec[role] || m;
+      const sp = typicalRoleSpread(bundle, role);
+      const curBand = sp ? (reader ? sp.res : sp.rec) : null;
+      if (role === state.activeRole) activeSpread = curBand;
+
       $(`t-card-${role}-kind`).textContent = tr(reader ? "tier_reserve" : "tier_rec");
-      $(`rec-${role}-pt`).textContent = `${fmt(r.pt_ui, 1)} pt`;
-      $(`rec-${role}-px`).textContent = `CSS ${fmt(r.font_css_px, 1)} px`;
-      const t = (k, v) => `${tr(k)}\u00A0${fmt(v, 1)}`;
-      $(`rec-${role}-tiers`).textContent = [
-        t("tier_min_short", m.pt_ui),
-        rec[role] ? t("tier_rec_short", rec[role].pt_ui) : null,
-        reserve[role] ? t("tier_reserve_short", reserve[role].pt_ui) : null,
-      ].filter(Boolean).join(" · ") + "\u00A0pt";
-      $(`rec-${role}-meta`).textContent = `x = ${fmt(r.x_height_mm, 2)} mm · ${fmt(r.x_angle_arcmin, 1)}′ · Print ${fmt(r.pt_physical, 1)} pt`;
+      const ptEl = $(`rec-${role}-pt`);
+      ptEl.classList.toggle("is-range", isTypical && Boolean(curBand));
+
+      const rng = (a, b, d = 1) => `${fmt(a, d)}\u2060–\u2060${fmt(b, d)}`;
+      if (isTypical && curBand) {
+        ptEl.textContent = `${rng(curBand[0], curBand[1])}\u00A0pt`;
+        $(`rec-${role}-px`).textContent =
+          `${tr("font_median_short")} ${fmt(r.pt_ui, 1)}\u00A0pt · CSS\u00A0${rng(curBand[0] * sp.cssPerPt, curBand[1] * sp.cssPerPt, 0)}\u00A0px`;
+        $(`rec-${role}-tiers`).textContent =
+          `${tr("tier_min_short")}\u00A0${rng(sp.min[0], sp.min[1])} · ${tr("tier_rec_short")}\u00A0${rng(sp.rec[0], sp.rec[1])} · ${tr("tier_reserve_short")}\u00A0${rng(sp.res[0], sp.res[1])}\u00A0pt`;
+      } else {
+        ptEl.textContent = `${fmt(r.pt_ui, 1)}\u00A0pt`;
+        const ctx = curBand ? ` · ${tr("font_range_short")}\u00A0${rng(curBand[0], curBand[1])}\u00A0pt` : "";
+        $(`rec-${role}-px`).textContent = `CSS\u00A0${fmt(r.font_css_px, 1)}\u00A0px${ctx}`;
+        const t = (k, v) => `${tr(k)}\u00A0${fmt(v, 1)}`;
+        $(`rec-${role}-tiers`).textContent = [
+          t("tier_min_short", m.pt_ui),
+          rec[role] ? t("tier_rec_short", rec[role].pt_ui) : null,
+          reserve[role] ? t("tier_reserve_short", reserve[role].pt_ui) : null,
+        ].filter(Boolean).join(" · ") + "\u00A0pt";
+      }
     });
 
     const activeRes = big[state.activeRole] || rec[state.activeRole] || bundle[state.activeRole] || bundle.body;
     const activeTitle = tr(`card_${state.activeRole}_title`);
-    $("preview-active-label").textContent = `${activeTitle} · ${fmt(activeRes.pt_ui, 1)} pt (${fmt(activeRes.font_css_px, 1)} CSS px)`;
-    renderFontRange(bundle, activeRes);
-    renderVisuals(activeRes);
-  }
-
-  // --- Font-Proportion Spread across typical typefaces (live for current setup/role/profile) ---
-  const REF_FONT_IDS = ["inter", "arial", "segoe_ui", "georgia", "times", "calibri", "garamond"];
-
-  function fontPtForRole(bundle, xr, cr, role, isReader) {
-    const ptPerBodyMm = bundle.body.pt_ui / bundle.body.font_body_mm;
-    const consultMin = (bundle.consult.x_height_mm / xr) * ptPerBodyMm;
-    const bodyMin = (bundle.body.x_height_mm / xr) * ptPerBodyMm;
-    const displayMin = (bundle.display.x_height_mm / xr) * ptPerBodyMm;
-    const iso16Pt = ((bundle.iso_rec.cap_height_mm * (16.0 / 21.0)) / cr) * ptPerBodyMm;
-    const iso22Pt = ((bundle.iso_rec.cap_height_mm * (22.0 / 21.0)) / cr) * ptPerBodyMm;
-    const legge18Pt = ((bundle.legge_cps.x_height_mm * (18.0 / 12.0)) / xr) * ptPerBodyMm;
-
-    const recBody = Math.max(bodyMin, iso22Pt);
-    const rec = {
-      consult: Math.max(consultMin, iso16Pt),
-      body: recBody,
-      display: Math.max(displayMin, 1.5 * recBody),
-    };
-    if (!isReader) return { pt: rec[role], minPt: role === "consult" ? consultMin : role === "display" ? displayMin : bodyMin };
-    const resBody = Math.max(recBody, legge18Pt);
-    const resScale = resBody / recBody;
-    const res = {
-      consult: rec.consult * resScale,
-      body: resBody,
-      display: Math.max(rec.display, 1.5 * resBody),
-    };
-    return { pt: res[role], minPt: role === "consult" ? consultMin : role === "display" ? displayMin : bodyMin };
-  }
-
-  function renderFontRange(bundle, activeRes) {
-    const readout = $("font-range-readout");
-    const chipsEl = $("font-range-chips");
-    const marker = $("font-range-marker");
-    const band = $("font-range-band");
-    if (!readout || !chipsEl || !marker || !band) return;
-
-    const reader = state.profile === "reader";
-    const role = state.activeRole;
-    const de = state.lang === "de";
-
-    // Compute active pt across all built-in sans/serif fonts (typical reading/UI spectrum)
-    const refFonts = REF_FONT_IDS
-      .map((id) => state.fonts.find((f) => f.id === id))
-      .filter(Boolean)
-      .map((f) => ({ ...f, ...fontPtForRole(bundle, f.x_ratio, f.cap_ratio, role, reader) }))
-      .sort((a, b) => a.pt - b.pt);
-
-    if (!refFonts.length) return;
-
-    // Typical sans/serif span excludes extreme narrow-serif outlier Garamond for the main band
-    const typical = refFonts.filter((f) => f.id !== "garamond");
-    const typLo = typical[0].pt;
-    const typHi = typical[typical.length - 1].pt;
-    const spanLo = Math.min(refFonts[0].pt, activeRes.pt_ui);
-    const spanHi = Math.max(refFonts[refFonts.length - 1].pt, activeRes.pt_ui);
-    const padSpan = Math.max(0.4, (spanHi - spanLo) * 0.08);
-    const lo = spanLo - padSpan;
-    const hi = spanHi + padSpan;
-    const pct = (v) => Math.max(1, Math.min(99, ((v - lo) / (hi - lo)) * 100));
-
-    const minLo = Math.min(...typical.map((f) => f.minPt));
-    const minHi = Math.max(...typical.map((f) => f.minPt));
-
-    readout.innerHTML = de
-      ? `Typisch <strong>${fmt(typLo, 1)}–${fmt(typHi, 1)} pt</strong> · DIN-Min ${fmt(minLo, 1)}–${fmt(minHi, 1)} pt · <em>${state.font_name}: ${fmt(activeRes.pt_ui, 1)} pt</em>`
-      : `Typical <strong>${fmt(typLo, 1)}–${fmt(typHi, 1)} pt</strong> · DIN min ${fmt(minLo, 1)}–${fmt(minHi, 1)} pt · <em>${state.font_name}: ${fmt(activeRes.pt_ui, 1)} pt</em>`;
-
-    band.style.left = `${pct(typLo)}%`;
-    band.style.width = `${Math.max(4, pct(typHi) - pct(typLo))}%`;
-    marker.style.left = `${pct(activeRes.pt_ui)}%`;
-    marker.title = `${state.font_name}: ${fmt(activeRes.pt_ui, 1)} pt (x ${fmt(state.x_ratio, 2)} · H ${fmt(state.cap_ratio, 2)})`;
-
-    chipsEl.innerHTML = refFonts
-      .map((f) => {
-        const active = f.id === state.font_id ? " active" : "";
-        const shortName = f.name.replace(" New Roman", "");
-        return `<button type="button" class="chip${active}" data-ref-font="${f.id}" title="${f.name} (x ${fmt(f.x_ratio, 2)} · H ${fmt(f.cap_ratio, 2)})">${shortName} <span>${fmt(f.pt, 1)} pt</span></button>`;
-      })
-      .join("");
-
-    chipsEl.querySelectorAll("[data-ref-font]").forEach((btn) => {
-      btn.addEventListener("click", () => selectFontById(btn.dataset.refFont));
-    });
+    $("preview-active-label").textContent = isTypical && activeSpread
+      ? `${activeTitle} · ${tr("font_median_short")} ${fmt(activeRes.pt_ui, 1)} pt (${fmt(activeSpread[0], 1)}–${fmt(activeSpread[1], 1)} pt)`
+      : `${activeTitle} · ${fmt(activeRes.pt_ui, 1)} pt (${fmt(activeRes.font_css_px, 1)} CSS px)`;
+    renderVisuals(activeRes, isTypical ? activeSpread : null);
   }
 
   // --- Render Check Mode Verdict + Visuals ---
@@ -487,11 +462,11 @@
     renderVisuals(res);
   }
 
-  function renderVisuals(res) {
+  function renderVisuals(res, fontSpread = null) {
     renderWarnings(res.warnings);
     renderSpecimen(res);
     renderGeometrySVG(res);
-    renderSpectrumSVG(res);
+    renderSpectrumSVG(res, fontSpread);
     renderAudit(res.evaluations);
     $("klv-meta").innerHTML = res.klv_factor != null
       ? `K<sub>LV</sub> ×${fmt(res.klv_factor, 2)} · Visus ${fmt(res.visus, 2)}`
@@ -634,7 +609,7 @@
   // --- Visual 3: Standards Ensemble Chart ---
   // One row per standard for body text on a shared pt axis.
   // Invariants verified in docs/tla/FontTiersFixed.tla & docs/tla/ui-sweep.mjs.
-  function renderSpectrumSVG(res) {
+  function renderSpectrumSVG(res, fontSpread = null) {
     const svg = $("svg-spectrum");
     const W = svgWidth(svg);
     const compact = W < 560;
@@ -772,11 +747,20 @@
       }
     });
 
+    // Subtle vertical spread band when using median ("typical fonts") mode
+    if (fontSpread && fontSpread[1] > fontSpread[0]) {
+      const sx0 = X(fontSpread[0]);
+      const sx1 = X(fontSpread[1]);
+      out += `<rect x="${sx0}" y="${zoneTop - 2}" width="${Math.max(2, sx1 - sx0)}" height="${top + rows.length * rowH - zoneTop - 2}" fill="var(--signal)" opacity="0.10" pointer-events="none" />`;
+    }
+
     // Current size marker across all rows
     out += `<line x1="${xc}" y1="${zoneTop - 4}" x2="${xc}" y2="${top + rows.length * rowH - 4}" stroke="var(--signal)" stroke-width="2" />`;
     const curWord = state.mode !== "recommend" ? (de ? "Deine Größe" : "Your size")
       : state.profile === "reader" ? (de ? "Mit Reserve" : "With reserve") : (de ? "Empfehlung" : "Recommended");
-    const curLabel = `${curWord}: ${fmt(cur, 1)} pt`;
+    const curLabel = fontSpread
+      ? `${curWord}: ${fmt(fontSpread[0], 1)}–${fmt(fontSpread[1], 1)} pt (${tr("font_median_short")} ${fmt(cur, 1)})`
+      : `${curWord}: ${fmt(cur, 1)} pt`;
     const anchor = xc > W * 0.72 ? "end" : xc < W * 0.28 ? "start" : "middle";
     out += `<text x="${xc}" y="15" text-anchor="${anchor}" font-size="11.5" font-weight="600" fill="var(--signal-ink)">${curLabel}</text>`;
 
@@ -961,6 +945,7 @@
         document.querySelectorAll("[data-lang]").forEach((b) => b.classList.toggle("active", b === btn));
         applyTranslations();
         populateResolutions();
+        populateFonts();
         rerenderCached();
       });
     });
