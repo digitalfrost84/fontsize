@@ -176,3 +176,65 @@ def test_gui_api_bridge() -> None:
     assert chk["recommended_body_pt_ui"] > 0
     ppi_res = api.compute_ppi(27.0, 3840, 2160)
     assert ppi_res["ppi"] == pytest.approx(163.18, abs=0.05)
+
+
+def test_js_engine_matches_python_api() -> None:
+    """Verify the standalone GitHub Pages JS engine produces identical numbers to Python."""
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node not available on PATH")
+
+    engine_path = Path(__file__).resolve().parents[1] / "src" / "fontsize" / "gui" / "static" / "engine.js"
+    payload = {
+        "diagonal_in": 32,
+        "width_px": 2560,
+        "height_px": 1440,
+        "scale_factor": 1.25,
+        "distance_cm": 70,
+        "font_id": "segoe_ui",
+        "visus": 0.7,
+        "lighting": "good",
+        "apply_klv_to_all": False,
+        "value": 14.0,
+        "unit": "ui_pt",
+    }
+    script = f"""
+    const fs = require('fs');
+    const eng = require({json.dumps(str(engine_path))});
+    const payload = {json.dumps(payload)};
+    const out = {{
+      recommend: eng.recommend(payload),
+      check: eng.check(payload),
+      compare: eng.compare(payload),
+      de_keys: Object.keys(eng.TRANSLATIONS.de).sort(),
+      en_keys: Object.keys(eng.TRANSLATIONS.en).sort(),
+    }};
+    console.log(JSON.stringify(out));
+    """
+    proc = subprocess.run([node, "-e", script], capture_output=True, text=True, check=True)
+    js_out = json.loads(proc.stdout)
+
+    api = FontSizeApi(initial_lang="de")
+    py_rec = api.recommend(payload)
+    py_chk = api.check(payload)
+    py_cmp = api.compare(payload)
+    py_boot = api.get_bootstrap()
+
+    assert js_out["recommend"]["ppi_native"] == pytest.approx(py_rec["ppi_native"], rel=1e-9)
+    for role in ("consult", "body", "display"):
+        assert js_out["recommend"][role]["pt_ui"] == pytest.approx(py_rec[role]["pt_ui"], rel=1e-9)
+        assert js_out["recommend"]["recommended"][role]["pt_ui"] == pytest.approx(py_rec["recommended"][role]["pt_ui"], rel=1e-9)
+        assert js_out["recommend"]["reserve"][role]["pt_ui"] == pytest.approx(py_rec["reserve"][role]["pt_ui"], rel=1e-9)
+    assert js_out["check"]["x_angle_arcmin"] == pytest.approx(py_chk["x_angle_arcmin"], rel=1e-9)
+    assert js_out["check"]["recommended_body_pt_ui"] == pytest.approx(py_chk["recommended_body_pt_ui"], rel=1e-9)
+    assert [e["status"] for e in js_out["check"]["evaluations"]] == [e["status"] for e in py_chk["evaluations"]]
+    assert len(js_out["compare"]) == len(py_cmp)
+    for j_row, p_row in zip(js_out["compare"], py_cmp):
+        assert j_row["preset_id"] == p_row["preset_id"]
+        assert j_row["pt_ui"] == pytest.approx(p_row["pt_ui"], rel=1e-9)
+    assert js_out["de_keys"] == sorted(py_boot["translations"]["de"].keys())
+    assert js_out["en_keys"] == sorted(py_boot["translations"]["en"].keys())
+
