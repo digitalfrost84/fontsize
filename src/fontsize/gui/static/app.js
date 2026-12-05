@@ -501,7 +501,7 @@
     const padL = compact ? 12 : labelW + 12;
     const padR = compact ? 12 : 20;
     const zoneTop = 30;            // tier strip
-    const zoneH = 16;
+    const zoneH = 20;
     const top = zoneTop + zoneH + (compact ? 34 : 28);
     const rowH = compact ? 46 : 34;
     const barH = compact ? 12 : 12;
@@ -521,16 +521,18 @@
     const tAnyMinNom = Math.min(...rows.map((r) => pt(r.min)));
     const tAnyMin = tAnyMinNom * 0.98;
     const zones = [
-      { a: lo, b: tAnyMin, fill: "var(--fail-bg)", op: 1, label: "" },
-      { a: tAnyMin, b: tMin * 0.98, fill: "var(--warn)", op: 0.35, label: de ? "teilweise" : "partial" },
-      { a: tMin * 0.98, b: tRec, fill: "var(--signal)", op: 0.26, label: de ? "lesbar" : "legible" },
-      { a: tRec, b: tRes, fill: "var(--signal)", op: 0.42, label: de ? "empfohlen" : "recommended" },
-      { a: tRes, b: hi, fill: "var(--signal)", op: 0.7, label: de ? "mit Reserve" : "with reserve" },
+      // Same colour language as the rows (red / yellow / greens); the strip is
+      // told apart by its shape: a staircase that rises with each tier.
+      { a: lo, b: tAnyMin, fill: "var(--fail-bg)", op: 1, h: 5, label: "" },
+      { a: tAnyMin, b: tMin * 0.98, fill: "var(--warn)", op: 0.5, h: 8, label: de ? "teilweise" : "partial" },
+      { a: tMin * 0.98, b: tRec, fill: "var(--ok)", op: 0.25, h: 12, label: de ? "lesbar" : "legible" },
+      { a: tRec, b: tRes, fill: "var(--ok)", op: 0.5, h: 16, label: de ? "empfohlen" : "recommended" },
+      { a: tRes, b: hi, fill: "var(--ok)", op: 0.8, h: 20, label: de ? "mit Reserve" : "with reserve" },
     ];
-    zones.forEach((z) => {
+    zones.forEach((z, i) => {
       if (z.b <= z.a) return;
       const x0 = X(z.a), x1 = X(z.b);
-      out += `<rect x="${x0}" y="${zoneTop}" width="${Math.max(0, x1 - x0)}" height="${zoneH}" fill="${z.fill}" opacity="${z.op}" />`;
+      out += `<rect class="tier-step" data-tier="${i}" x="${x0}" y="${zoneTop + zoneH - z.h}" width="${Math.max(0, x1 - x0)}" height="${z.h}" fill="${z.fill}" opacity="${z.op}" />`;
       if (z.label && x1 - x0 > 30) {
         out += `<text x="${(x0 + x1) / 2}" y="${zoneTop + zoneH + 13}" text-anchor="middle" font-size="10" font-weight="600" fill="var(--ink-muted)">${z.label}</text>`;
       }
@@ -630,9 +632,16 @@
     const leg = $("ensemble-legend");
     if (leg) {
       const item = (cls, txt) => `<span class="lg"><i class="sw ${cls}"></i>${txt}</span>`;
+      const row = (head, items) => `<div class="lg-row"><span class="lg-head">${head}</span>${items}</div>`;
       leg.innerHTML = de
-        ? item("sw-fail", "unter dem Mindestwert") + item("sw-min", "Mindestwert erfüllt") + item("sw-band", "Komfortbereich der Norm") + item("sw-pref", "von der Norm bevorzugt") + item("sw-tier", "Stufen: unsere Ableitung aus allen Normen") + item("sw-cur", "orange Linie: " + curWord)
-        : item("sw-fail", "below the minimum") + item("sw-min", "minimum met") + item("sw-band", "the standard's comfort range") + item("sw-pref", "preferred by the standard") + item("sw-tier", "tiers: our derivation from all standards") + item("sw-cur", "orange line: " + curWord);
+        ? row("Stufen (alle Normen zusammen):",
+            item("sw-t0", "zu klein für jede Norm") + item("sw-t1", "teilweise – manche Mindestwerte erfüllt") + item("sw-t2", "lesbar – alle Mindestwerte erfüllt") + item("sw-t3", "empfohlen – im Komfortbereich von ISO und HFES") + item("sw-t4", "mit Reserve – auch Legge-Reserve erreicht"))
+          + row("Je Norm:",
+            item("sw-fail", "unter dem Mindestwert") + item("sw-min", "Mindestwert erfüllt") + item("sw-band", "im Komfortbereich") + item("sw-pref", "von der Norm bevorzugt") + item("sw-cur", "orange Linie: " + curWord))
+        : row("Tiers (all standards combined):",
+            item("sw-t0", "too small for every standard") + item("sw-t1", "partial – some minimums met") + item("sw-t2", "legible – all minimums met") + item("sw-t3", "recommended – in ISO and HFES comfort range") + item("sw-t4", "with reserve – Legge reserve reached too"))
+          + row("Per standard:",
+            item("sw-fail", "below the minimum") + item("sw-min", "minimum met") + item("sw-band", "in the comfort range") + item("sw-pref", "preferred by the standard") + item("sw-cur", "orange line: " + curWord));
     }
   }
 
