@@ -604,7 +604,7 @@
     const zones = [
       { a: lo, b: tAnyMin, fill: "var(--fail-bg)", op: 1, h: 5, label: "" },
       { a: tAnyMin, b: tMin * 0.98, fill: "var(--warn)", op: 0.5, h: 8, label: de ? "teilweise" : "partial" },
-      { a: tMin * 0.98, b: tRec, fill: "var(--ok)", op: 0.25, h: 12, label: de ? "lesbar" : "legible" },
+      { a: tMin * 0.98, b: tRec, fill: "var(--ok)", op: 0.24, h: 12, label: de ? "lesbar" : "legible" },
       { a: tRec, b: tRes, fill: "var(--ok)", op: 0.5, h: 16, label: de ? "empfohlen" : "recommended" },
       { a: tRes, b: hi, fill: "var(--ok)", op: 0.8, h: 20, label: de ? "mit Reserve" : "with reserve" },
     ];
@@ -665,9 +665,10 @@
       }
 
       out += `<rect x="${padL}" y="${by}" width="${Math.max(0, xMin - padL)}" height="${barH}" fill="var(--fail-bg)" />`;
-      out += `<rect x="${xMin}" y="${by}" width="${Math.max(0, xEnd - xMin)}" height="${barH}" fill="var(--ok)" opacity="0.2" />`;
+      out += `<rect x="${xMin}" y="${by}" width="${Math.max(0, xEnd - xMin)}" height="${barH}" fill="var(--ok)" opacity="0.24" />`;
       if (r.band) {
-        out += `<rect x="${xB0}" y="${by}" width="${Math.max(2, xEnd - xB0)}" height="${barH}" fill="var(--ok)" opacity="0.45" />`;
+        const bandOp = r.band[1] ? 0.5 : 0.8;
+        out += `<rect x="${xB0}" y="${by}" width="${Math.max(2, xEnd - xB0)}" height="${barH}" fill="var(--ok)" opacity="${bandOp}" />`;
         if (r.band[1]) out += `<rect x="${xB0}" y="${by}" width="${Math.max(2, xB1 - xB0)}" height="${barH}" fill="none" stroke="var(--ok)" stroke-width="1.75" />`;
       }
       out += `<line x1="${xMin}" y1="${by - 2.5}" x2="${xMin}" y2="${by + barH + 2.5}" stroke="var(--ink-muted)" stroke-width="1.4" />`;
@@ -705,58 +706,26 @@
     };
     bindEnsembleHover(svg, de);
 
-    // Structured two-column legend (5×5 aligned rows, steady baseline, zero ragged wrapping)
+    // Single unified horizontal legend (one color = one meaning across tiers and standard rows)
     const leg = $("ensemble-legend");
     if (leg) {
-      const entry = (cls, title, desc) =>
-        `<div class="lg-item"><span class="sw-slot"><i class="sw ${cls}"></i></span><strong class="lg-name">${title}</strong><span class="lg-desc">${desc}</span></div>`;
-      if (de) {
-        leg.innerHTML = `
-          <div class="lg-col">
-            <div class="lg-col-title">Stufen · alle Normen</div>
-            <div class="lg-list">
-              ${entry("sw-t0", "zu klein", "unter allen Normen")}
-              ${entry("sw-t1", "teilweise", "erste Mindestwerte erfüllt")}
-              ${entry("sw-t2", "lesbar", "alle Mindestwerte erfüllt")}
-              ${entry("sw-t3", "empfohlen", "ISO- & HFES-Komfort")}
-              ${entry("sw-t4", "mit Reserve", "inkl. Legge-Reserve")}
-            </div>
-          </div>
-          <div class="lg-col">
-            <div class="lg-col-title">Je Norm · Balken</div>
-            <div class="lg-list">
-              ${entry("sw-fail", "Unter Minimum", "zu klein für diese Norm")}
-              ${entry("sw-min", "Minimum", "Mindestwert erfüllt")}
-              ${entry("sw-band", "Komfort", "entspanntes Dauerlesen")}
-              ${entry("sw-pref", "Bevorzugt", "Zielbereich der Norm")}
-              ${entry("sw-cur", curWord, "aktuelle Auswahl")}
-            </div>
-          </div>
-        `;
-      } else {
-        leg.innerHTML = `
-          <div class="lg-col">
-            <div class="lg-col-title">Tiers · all standards</div>
-            <div class="lg-list">
-              ${entry("sw-t0", "too small", "below every standard")}
-              ${entry("sw-t1", "partial", "some minimums met")}
-              ${entry("sw-t2", "legible", "all minimums met")}
-              ${entry("sw-t3", "recommended", "ISO & HFES comfort")}
-              ${entry("sw-t4", "with reserve", "incl. Legge reserve")}
-            </div>
-          </div>
-          <div class="lg-col">
-            <div class="lg-col-title">Per standard · bars</div>
-            <div class="lg-list">
-              ${entry("sw-fail", "Below min", "too small for standard")}
-              ${entry("sw-min", "Minimum", "minimum threshold met")}
-              ${entry("sw-band", "Comfort", "sustained reading range")}
-              ${entry("sw-pref", "Preferred", "standard's target band")}
-              ${entry("sw-cur", curWord, "active selection")}
-            </div>
-          </div>
-        `;
-      }
+      const item = (cls, label, tip) =>
+        `<span class="lg-item" title="${tip}"><i class="sw ${cls}"></i><span>${label}</span></span>`;
+      leg.innerHTML = de
+        ? item("sw-fail", "Zu klein", "Unter dem Mindestwert (Stufen: unter allen Normen)")
+          + item("sw-partial", "Teilweise", "Erste Mindestwerte erfüllt, noch nicht alle")
+          + item("sw-min", "Minimum / Lesbar", "Mindestwert erfüllt (Stufen: alle Normen)")
+          + item("sw-band", "Komfort / Empfohlen", "Im Komfortbereich (Stufen: ISO & HFES erreicht)")
+          + item("sw-reserve", "Mit Reserve", "Komfort inkl. Legge-Reserve ab 18′ x-Höhe")
+          + item("sw-pref", "Zielbereich", "Von ISO/HFES bevorzugter enger Bereich")
+          + item("sw-cur", curWord, "Aktuell gewählte Schriftgröße")
+        : item("sw-fail", "Too small", "Below minimum (tiers: below every standard)")
+          + item("sw-partial", "Partial", "Some minimums met, not all yet")
+          + item("sw-min", "Minimum / Legible", "Minimum met (tiers: all standards)")
+          + item("sw-band", "Comfort / Rec.", "In comfort range (tiers: ISO & HFES met)")
+          + item("sw-reserve", "With reserve", "Comfort incl. Legge reserve from 18′ x-height")
+          + item("sw-pref", "Target band", "Preferred range highlighted by ISO/HFES")
+          + item("sw-cur", curWord, "Currently selected font size");
     }
 
     // Consensus summary
