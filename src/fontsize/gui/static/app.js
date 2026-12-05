@@ -435,75 +435,123 @@
     `;
   }
 
-  // --- Visual 3: Standards Spectrum ---
+  // --- Visual 3: Standards ensemble ("weather models") ---
+  // One row per standard for body text, all on one shared pt axis for this setup.
+  // Each row: below its minimum (red), minimum met (light green), its recommended
+  // band (green). The vertical line is the current size across all rows.
   function renderSpectrumSVG(res) {
     const svg = $("svg-spectrum");
     const W = svgWidth(svg);
-    // Compact layout: every marker label gets its own row so nothing collides.
     const compact = W < 560;
-    const o = compact ? 26 : 0;
-    const H = compact ? 140 : 112;
-    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-    const padL = compact ? 16 : 24;
-    const padR = compact ? 16 : 24;
-    const barW = W - padL - padR;
-    const minA = 6;
-    const maxA = 36;
-    const toX = (arcmin) =>
-      padL + ((Math.min(maxA, Math.max(minA, arcmin)) - minA) / (maxA - minA)) * barW;
-
+    const de = state.lang === "de";
     const xOverCap = res.x_ratio / res.cap_ratio;
-    const dinK = ({ good: 0.7, medium: 0.85, poor: 1.0 }[res.lighting] || 0.7) / res.visus;
-
-    const markers = [
-      { label: "Legge CPS", val: 12.0, y: compact ? 14 : 18, anchor: "end", dx: -4, color: "var(--ink-muted)" },
-      { label: state.lang === "de" ? "DIN Lesetext" : "DIN Body", val: 13.0 * dinK, y: compact ? 30 : 36, anchor: "start", dx: 5, color: "var(--ink)" },
-      { label: "ISO 9241 Min", cap: 16.0, val: 16.0 * xOverCap, y: 92 + o, anchor: "end", dx: -4, color: "var(--ink-muted)" },
-      { label: state.lang === "de" ? "ISO 9241 Empf." : "ISO 9241 Rec.", cap: 21.0, val: 21.0 * xOverCap, y: 105 + o, anchor: "start", dx: 5, color: "var(--ok)" },
-      { label: state.lang === "de" ? "DIN Schautext" : "DIN Display", val: 20.0 * dinK, y: compact ? 46 : 18, anchor: "start", dx: 5, color: "var(--ink-muted)" },
+    const ev = (id) => (res.evaluations || []).find((e) => e.preset_id === id);
+    // Required x-height angles (DIN includes K_LV via the backend evaluation).
+    const dinBody = ev("din1450_body") ? ev("din1450_body").required_arcmin : 13.0;
+    const H = (arc) => arc * xOverCap; // cap-height arcmin -> x-height arcmin
+    const rows = [
+      { name: "DIN 1450", ref: de ? "x-Höhe" : "x-height", min: dinBody, band: [dinBody, null],
+        minLabel: de ? "Lesetext" : "body", bandLabel: null },
+      { name: "ISO 9241-303", ref: de ? "Versalhöhe" : "cap height", min: H(16), band: [H(20), H(22)],
+        minLabel: "16′ H", bandLabel: "20–22′ H" },
+      { name: "ANSI/HFES 100", ref: de ? "Versalhöhe" : "cap height", min: H(16), band: [H(22), H(30)],
+        minLabel: "16′ H", bandLabel: "22–30′ H" },
+      { name: "Legge & Bigelow", ref: de ? "x-Höhe" : "x-height", min: 12.0, band: [18.0, null],
+        minLabel: "CPS 12′", bandLabel: de ? "Reserve 18′" : "reserve 18′" },
     ];
 
-    const ticks = compact ? [6, 12, 16, 20, 24, 30, 36] : [6, 10, 12, 16, 20, 24, 30, 36];
-    const currentX = toX(res.x_angle_arcmin);
+    // Angle (x-height arcmin) <-> UI pt for this exact setup (small-angle: linear).
+    const ptPerArc = res.pt_ui / res.x_angle_arcmin;
+    const pt = (arc) => arc * ptPerArc;
+    const cur = res.pt_ui;
+    const allPts = [cur];
+    rows.forEach((r) => { allPts.push(pt(r.min), pt(r.band[0])); if (r.band[1]) allPts.push(pt(r.band[1])); });
+    const span = Math.max(...allPts) - Math.min(...allPts);
+    const step = span > 24 ? 4 : span > 12 ? 2 : 1;
+    const lo = Math.max(0, Math.floor((Math.min(...allPts) - span * 0.15) / step) * step);
+    const hi = Math.ceil((Math.max(...allPts) + span * 0.12) / step) * step;
 
-    const tickMarkup = ticks
-      .map(
-        (tk) => `
-        <line x1="${toX(tk)}" y1="${54 + o}" x2="${toX(tk)}" y2="${68 + o}" stroke="var(--ink-subtle)" stroke-width="1" />
-        <text x="${toX(tk)}" y="${79 + o}" text-anchor="middle" font-family="Consolas, monospace" font-size="9.5" fill="var(--ink-subtle)">${tk}′</text>
-      `
-      )
-      .join("");
+    const labelW = compact ? 0 : 150;
+    const padL = compact ? 12 : labelW + 12;
+    const padR = compact ? 12 : 20;
+    const top = 30;
+    const rowH = compact ? 46 : 34;
+    const barH = compact ? 12 : 12;
+    const barOff = compact ? 22 : 11; // bar y inside row
+    const Hsvg = top + rows.length * rowH + 30;
+    svg.setAttribute("viewBox", `0 0 ${W} ${Hsvg}`);
+    const barW = W - padL - padR;
+    const X = (p) => padL + ((Math.min(hi, Math.max(lo, p)) - lo) / (hi - lo)) * barW;
+    const xEnd = padL + barW;
 
-    const markerMarkup = markers
-      .map((m) => {
-        const mx = toX(m.val);
-        const top = m.y < 54 + o;
-        const text = m.cap
-          ? `${m.label} (${fmt(m.cap, 0)}′ H ≙ ${fmt(m.val, 1)}′ x)`
-          : `${m.label} (${fmt(m.val, 1)}′)`;
-        // Keep labels inside the drawing area (rough width estimate for 9.5px text).
-        const tw = text.length * 9.5 * 0.56;
-        let tx = mx + m.dx;
-        if (m.anchor === "end" && tx - tw < 2) tx = 2 + tw;
-        if (m.anchor === "start" && tx + tw > W - 2) tx = W - 2 - tw;
-        return `
-          <line x1="${mx}" y1="${top ? m.y + 3 : 66 + o}" x2="${mx}" y2="${top ? 54 + o : m.y - 9}" stroke="${m.color}" stroke-width="1" stroke-dasharray="2 2" />
-          <text x="${tx}" y="${m.y}" text-anchor="${m.anchor}" font-size="9.5" fill="${m.color}">${text}</text>
-        `;
-      })
-      .join("");
+    let out = "";
+    // Axis ticks + grid
+    for (let t = lo; t <= hi + 1e-9; t += step) {
+      const x = X(t);
+      out += `<line x1="${x}" y1="${top - 4}" x2="${x}" y2="${top + rows.length * rowH}" stroke="var(--grid-line)" stroke-width="1" />`;
+      out += `<text x="${x}" y="${Hsvg - 12}" text-anchor="middle" font-family="Consolas, monospace" font-size="10" fill="var(--ink-subtle)">${fmt(t, 0)}</text>`;
+    }
+    out += `<text x="${xEnd}" y="${Hsvg - 1}" text-anchor="end" font-size="9.5" fill="var(--ink-subtle)">pt (UI)</text>`;
 
-    svg.innerHTML = `
-      <rect x="${padL}" y="${56 + o}" width="${toX(12) - padL}" height="8" fill="var(--fail-bg)" />
-      <rect x="${toX(12)}" y="${56 + o}" width="${toX(18) - toX(12)}" height="8" fill="var(--ok-bg)" />
-      <rect x="${toX(18)}" y="${56 + o}" width="${padL + barW - toX(18)}" height="8" fill="var(--bg-recess)" />
-      <rect x="${padL}" y="${56 + o}" width="${barW}" height="8" fill="none" stroke="var(--border-strong)" stroke-width="1" />
-      ${tickMarkup}
-      ${markerMarkup}
-      <line x1="${currentX}" y1="${47 + o}" x2="${currentX}" y2="${72 + o}" stroke="var(--signal)" stroke-width="2.5" />
-      <circle cx="${currentX}" cy="${60 + o}" r="4.5" fill="var(--signal)" stroke="var(--bg-surface)" stroke-width="1.5" />
-    `;
+    let minOk = 0, bandOk = 0;
+    rows.forEach((r, i) => {
+      const y0 = top + i * rowH;
+      const by = y0 + barOff;
+      const xMin = X(pt(r.min));
+      const xB0 = X(pt(r.band[0]));
+      const xB1 = r.band[1] ? X(pt(r.band[1])) : xEnd;
+      const minMet = cur >= pt(r.min) * 0.995;
+      const bandMet = cur >= pt(r.band[0]) * 0.995;
+      if (minMet) minOk++;
+      if (bandMet) bandOk++;
+      const status = bandMet ? "ok" : minMet ? "warn" : "fail";
+      const statusText = bandMet
+        ? (de ? "empfohlen ✓" : "recommended ✓")
+        : minMet ? (de ? "Minimum ✓" : "minimum ✓") : (de ? "zu klein" : "too small");
+
+      // Label
+      const lx = compact ? padL : 12;
+      const ly = compact ? y0 + 13 : by + 10;
+      out += `<text x="${lx}" y="${ly}" font-size="11" font-weight="600" fill="var(--ink)">${r.name}<tspan font-weight="400" font-size="9.5" fill="var(--ink-subtle)"> · ${r.ref}</tspan></text>`;
+      if (compact) {
+        out += `<text x="${xEnd}" y="${ly}" text-anchor="end" font-size="10" font-weight="600" fill="var(--${status === "warn" ? "warn" : status})">${statusText}</text>`;
+      }
+      // Zones
+      out += `<rect x="${padL}" y="${by}" width="${Math.max(0, xMin - padL)}" height="${barH}" fill="var(--fail-bg)" />`;
+      out += `<rect x="${xMin}" y="${by}" width="${Math.max(0, xEnd - xMin)}" height="${barH}" fill="var(--ok-bg)" opacity="0.6" />`;
+      out += `<rect x="${xB0}" y="${by}" width="${Math.max(2, xB1 - xB0)}" height="${barH}" fill="var(--ok)" opacity="0.45" />`;
+      out += `<line x1="${xMin}" y1="${by - 3}" x2="${xMin}" y2="${by + barH + 3}" stroke="var(--ink-muted)" stroke-width="1.5" />`;
+      // Current-size dot on this row
+      out += `<circle cx="${X(cur)}" cy="${by + barH / 2}" r="4.5" fill="var(--${status === "warn" ? "warn" : status})" stroke="var(--bg-surface)" stroke-width="1.5" />`;
+      // Thresholds in pt under the bar (desktop) — keep text short
+      if (!compact) {
+        const t1 = `${fmt(pt(r.min), 1)}`;
+        out += `<text x="${xMin}" y="${by + barH + 12}" text-anchor="middle" font-family="Consolas, monospace" font-size="9" fill="var(--ink-subtle)">${t1}</text>`;
+        if (r.bandLabel) {
+          const bx = r.band[1] ? (xB0 + xB1) / 2 : xB0 + 4;
+          out += `<text x="${bx}" y="${by - 3}" text-anchor="${r.band[1] ? "middle" : "start"}" font-size="9" fill="var(--ok)">${r.bandLabel}</text>`;
+        }
+      }
+    });
+
+    // Current size line across all rows
+    const xc = X(cur);
+    out += `<line x1="${xc}" y1="${top - 8}" x2="${xc}" y2="${top + rows.length * rowH - 4}" stroke="var(--signal)" stroke-width="2" />`;
+    const curLabel = `${de ? "Deine Größe" : "Your size"}: ${fmt(cur, 1)} pt`;
+    const anchor = xc > W * 0.7 ? "end" : xc < W * 0.3 ? "start" : "middle";
+    out += `<text x="${xc}" y="${top - 12}" text-anchor="${anchor}" font-size="11" font-weight="600" fill="var(--signal-ink)">${curLabel}</text>`;
+
+    svg.innerHTML = out;
+
+    // Consensus summary (like the spread of weather models)
+    const allMin = Math.max(...rows.map((r) => pt(r.min)));
+    const allBand = Math.max(...rows.map((r) => pt(r.band[0])));
+    const sum = $("ensemble-summary");
+    if (sum) {
+      sum.textContent = de
+        ? `Fließtext-Normen: Mindestwert bei ${minOk} von ${rows.length} erfüllt, Empfehlung bei ${bandOk} von ${rows.length}. Alle Mindestwerte ab ${fmt(allMin, 1)} pt, alle Empfehlungen ab ${fmt(allBand, 1)} pt.`
+        : `Body-text standards: minimum met by ${minOk} of ${rows.length}, recommendation by ${bandOk} of ${rows.length}. All minimums from ${fmt(allMin, 1)} pt, all recommendations from ${fmt(allBand, 1)} pt.`;
+    }
   }
 
   function renderAudit(evaluations) {
