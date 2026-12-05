@@ -1077,8 +1077,8 @@ input[type="range"]::-webkit-slider-thumb:hover {
 /* --- Phones: compact result cards, touch-sized controls, no sideways scroll --- */
 @media (max-width: 640px) {
   .topbar { flex-wrap: wrap; padding: 10px 14px; gap: 10px; }
-  .topbar-controls { width: 100%; }
-  .topbar-controls .segmented:first-child { flex: 1; }
+  .topbar-controls { width: 100%; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+  .topbar-controls .segmented:first-child { flex: 1 1 100%; }
   .topbar-controls .segmented:first-child .seg-btn { flex: 1; }
   .seg-btn { padding: 8px 8px; font-size: 13px; }
   .chip { padding: 7px 11px; font-size: 13px; }
