@@ -747,11 +747,17 @@
       }
     });
 
-    // Subtle vertical spread band when using median ("typical fonts") mode
+    // Clear translucent range band + bracket when using median ("typical fonts") mode
     if (fontSpread && fontSpread[1] > fontSpread[0]) {
       const sx0 = X(fontSpread[0]);
       const sx1 = X(fontSpread[1]);
-      out += `<rect x="${sx0}" y="${zoneTop - 2}" width="${Math.max(2, sx1 - sx0)}" height="${top + rows.length * rowH - zoneTop - 2}" fill="var(--signal)" opacity="0.10" pointer-events="none" />`;
+      const bandTop = zoneTop - 4;
+      const bandBot = top + rows.length * rowH - 4;
+      const bandH = bandBot - bandTop;
+      out += `<rect x="${sx0}" y="${bandTop}" width="${Math.max(2, sx1 - sx0)}" height="${bandH}" fill="var(--signal)" opacity="0.16" pointer-events="none" />`;
+      out += `<line x1="${sx0}" y1="${bandTop}" x2="${sx0}" y2="${bandBot}" stroke="var(--signal)" stroke-width="1" stroke-dasharray="3 3" opacity="0.6" pointer-events="none" />`;
+      out += `<line x1="${sx1}" y1="${bandTop}" x2="${sx1}" y2="${bandBot}" stroke="var(--signal)" stroke-width="1" stroke-dasharray="3 3" opacity="0.6" pointer-events="none" />`;
+      out += `<line x1="${sx0}" y1="${bandTop}" x2="${sx1}" y2="${bandTop}" stroke="var(--signal)" stroke-width="2" opacity="0.85" pointer-events="none" />`;
     }
 
     // Current size marker across all rows
