@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fontsize"
+version = "1.0.0"
+description = "Ergonomic font size calculator based on DIN 1450, ISO 9241-303, ANSI/HFES 100, and Legge & Bigelow"
+requires-python = ">=3.11"
+dependencies = [
+    "pywebview>=5.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+
+[project.scripts]
+fontsize = "fontsize.cli:main"
+
+[project.gui-scripts]
+fontsize-gui = "fontsize.gui.app:launch"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"fontsize.gui" = ["static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

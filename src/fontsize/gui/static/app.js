@@ -1,0 +1,724 @@
+/* Font Size Calculator — UI Controller */
+
+(() => {
+  const state = {
+    lang: "de",
+    mode: "recommend", // recommend | check | compare
+    activeRole: "body", // consult | body | display
+    // Step 1: Monitor
+    diagonal_in: 32,
+    res_preset: "qhd",
+    width_px: 2560,
+    height_px: 1440,
+    scale_factor: 1.0,
+    // Step 2: Distance
+    distance_cm: 70,
+    // Step 3: Font
+    font_id: "segoe_ui",
+    font_name: "Segoe UI",
+    css_family: "'Segoe UI', system-ui, sans-serif",
+    x_ratio: 0.5,
+    cap_ratio: 0.7,
+    // Fine-tuning
+    visus: 0.7,
+    lighting: "good",
+    apply_klv_to_all: false,
+    // Check mode
+    check_value: 11,
+    check_unit: "ui_pt",
+    // Bootstrap & cached results
+    translations: {},
+    fonts: [],
+    resolution_presets: [],
+    supports_file_picker: false,
+    lastRecommend: null,
+    lastCheck: null,
+    lastCompare: null,
+  };
+
+  const hasPyWebView = () => Boolean(window.pywebview && window.pywebview.api);
+
+  async function apiCall(method, ...args) {
+    if (hasPyWebView()) {
+      return await window.pywebview.api[method](...args);
+    }
+    if (method === "get_bootstrap") {
+      const r = await fetch("/api/bootstrap");
+      return await r.json();
+    }
+    const r = await fetch(`/api/${method}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(args[0] || {}),
+    });
+    return await r.json();
+  }
+
+  const $ = (id) => document.getElementById(id);
+
+  function tr(key) {
+    const dict = state.translations[state.lang] || state.translations.de || {};
+    return dict[key] || key;
+  }
+
+  function fmt(num, digits = 1) {
+    if (num == null || Number.isNaN(num)) return "—";
+    const s = Number(num).toFixed(digits);
+    return state.lang === "de" ? s.replace(".", ",") : s;
+  }
+
+  function applyTranslations() {
+    document.documentElement.lang = state.lang;
+    const textMap = {
+      "t-app-title": "app_title",
+      "t-app-subtitle": "app_subtitle",
+      "t-mode-recommend": "mode_recommend",
+      "t-mode-check": "mode_check",
+      "t-mode-compare": "mode_compare",
+      "t-step-monitor": "step_monitor",
+      "t-step-distance": "step_distance",
+      "t-step-font": "step_font",
+      "t-step-advanced": "step_advanced",
+      "t-section-input-size": "section_input_size",
+      "t-label-diagonal": "label_diagonal",
+      "t-label-resolution": "label_resolution",
+      "t-label-scale": "label_scale",
+      "t-label-distance": "label_distance",
+      "t-label-visus": "label_visus",
+      "t-label-lighting": "label_lighting",
+      "t-label-x-ratio": "label_x_ratio",
+      "t-label-cap-ratio": "label_cap_ratio",
+      "t-label-klv-all": "label_klv_all",
+      "t-label-value": "label_value",
+      "t-label-unit": "label_unit",
+      "t-visus-normal": "visus_normal",
+      "t-visus-din": "visus_din",
+      "t-visus-senior": "visus_senior",
+      "t-visus-low": "visus_low",
+      "t-lighting-good": "lighting_good",
+      "t-lighting-medium": "lighting_medium",
+      "t-lighting-poor": "lighting_poor",
+      "t-unit-ui-pt": "unit_ui_pt",
+      "t-unit-css-px": "unit_css_px",
+      "t-unit-phys-pt": "unit_phys_pt",
+      "t-unit-dev-px": "unit_dev_px",
+      "t-unit-x-mm": "unit_x_mm",
+      "t-unit-cap-mm": "unit_cap_mm",
+      "t-rec-heading": "rec_heading",
+      "t-rec-explainer": "rec_explainer",
+      "t-card-consult-title": "card_consult_title",
+      "t-card-consult-desc": "card_consult_desc",
+      "t-card-body-title": "card_body_title",
+      "t-card-body-desc": "card_body_desc",
+      "t-card-display-title": "card_display_title",
+      "t-card-display-desc": "card_display_desc",
+      "t-check-heading": "check_heading",
+      "t-metric-x-angle": "metric_x_angle",
+      "t-metric-cap-angle": "metric_cap_angle",
+      "t-metric-x-mm": "metric_x_mm",
+      "t-viz-preview": "viz_preview",
+      "t-viz-geometry": "viz_geometry",
+      "t-viz-spectrum": "viz_spectrum",
+      "t-viz-compare": "viz_compare",
+      "th-standard": "cli_standard",
+      "th-ref": "cli_ref",
+    };
+
+    Object.entries(textMap).forEach(([elId, key]) => {
+      const el = $(elId);
+      if (el) el.textContent = tr(key);
+    });
+
+    $("btn-pick-font").textContent = tr("label_inspect_font");
+    $("specimen-paragraph").textContent = tr("specimen_sentence");
+    updateFontBadge();
+  }
+
+  function populateResolutions() {
+    const sel = $("input-resolution");
+    sel.innerHTML = "";
+    state.resolution_presets.forEach((rp) => {
+      const opt = document.createElement("option");
+      opt.value = rp.id;
+      opt.textContent = rp.id === "custom" ? tr("label_res_custom") : rp.label;
+      sel.appendChild(opt);
+    });
+    sel.value = state.res_preset;
+  }
+
+  function populateFonts() {
+    const sel = $("input-font");
+    sel.innerHTML = "";
+    state.fonts.forEach((f) => {
+      const opt = document.createElement("option");
+      opt.value = f.id;
+      opt.textContent = f.name;
+      sel.appendChild(opt);
+    });
+    sel.value = state.font_id;
+  }
+
+  function updateFontBadge() {
+    $("live-font-ratio").textContent = `x ${fmt(state.x_ratio, 2)} · H ${fmt(state.cap_ratio, 2)}`;
+  }
+
+  function updateModeVisibility() {
+    const isRec = state.mode === "recommend";
+    const isChk = state.mode === "check";
+    const isCmp = state.mode === "compare";
+
+    $("group-check-input").classList.toggle("hidden", !isChk);
+    $("view-recommend").classList.toggle("hidden", !isRec);
+    $("view-check-banner").classList.toggle("hidden", !isChk);
+    $("view-visuals").classList.toggle("hidden", isCmp);
+    $("view-compare").classList.toggle("hidden", !isCmp);
+  }
+
+  function buildPayload() {
+    return {
+      diagonal_in: state.diagonal_in,
+      width_px: state.width_px,
+      height_px: state.height_px,
+      scale_factor: state.scale_factor,
+      distance_cm: state.distance_cm,
+      font_id: state.font_id,
+      font_name: state.font_name,
+      css_family: state.css_family,
+      x_ratio: state.x_ratio,
+      cap_ratio: state.cap_ratio,
+      visus: state.visus,
+      lighting: state.lighting,
+      apply_klv_to_all: state.apply_klv_to_all,
+      value: state.check_value,
+      unit: state.check_unit,
+    };
+  }
+
+  // --- Render 3 Recommendation Cards + Selected Visuals ---
+  function renderRecommend(bundle) {
+    state.lastRecommend = bundle;
+    $("live-ppi-badge").textContent = `${fmt(bundle.ppi_native, 1)} PPI`;
+
+    const resShort = `${state.width_px}×${state.height_px}`;
+    $("setup-summary").textContent =
+      `${fmt(state.diagonal_in, 0)}″ · ${resShort} (${fmt(bundle.ppi_native, 1)} PPI) · ${Math.round(state.scale_factor * 100)} % · ${fmt(state.distance_cm, 0)} cm · ${state.font_name}`;
+    $("iso-pill").textContent = `${tr("card_iso_note")}: ${fmt(bundle.iso_rec.pt_ui, 1)} pt (${fmt(bundle.iso_rec.font_css_px, 0)} px)`;
+
+    ["consult", "body", "display"].forEach((role) => {
+      const r = bundle[role];
+      $(`rec-${role}-pt`).textContent = `${fmt(r.pt_ui, 1)} pt`;
+      $(`rec-${role}-px`).textContent = `CSS ${fmt(r.font_css_px, 1)} px`;
+      $(`rec-${role}-meta`).textContent = `x = ${fmt(r.x_height_mm, 2)} mm · ${fmt(r.x_angle_arcmin, 1)}′ · Print ${fmt(r.pt_physical, 1)} pt`;
+    });
+
+    const activeRes = bundle[state.activeRole] || bundle.body;
+    const activeTitle = tr(`card_${state.activeRole}_title`);
+    $("preview-active-label").textContent = `${activeTitle} · ${fmt(activeRes.pt_ui, 1)} pt (${fmt(activeRes.font_css_px, 1)} CSS px)`;
+    renderVisuals(activeRes);
+  }
+
+  // --- Render Check Mode Verdict + Visuals ---
+  function renderCheck(res) {
+    state.lastCheck = res;
+    $("live-ppi-badge").textContent = `${fmt(res.ppi_native, 1)} PPI`;
+
+    const dinBody = res.evaluations.find((e) => e.preset_id === "din1450_body");
+    const dinConsult = res.evaluations.find((e) => e.preset_id === "din1450_consult");
+    const card = $("verdict-card");
+    card.classList.remove("verdict-warn", "verdict-fail");
+
+    if (dinBody && dinBody.status === "pass") {
+      $("verdict-text").textContent = tr("check_verdict_pass");
+    } else if (dinConsult && dinConsult.status === "pass") {
+      card.classList.add("verdict-warn");
+      $("verdict-text").textContent = tr("check_verdict_small_body");
+    } else {
+      card.classList.add("verdict-fail");
+      $("verdict-text").textContent = tr("check_verdict_too_small");
+    }
+
+    $("verdict-rec").textContent = `${tr("check_recommend_prefix")} ${fmt(res.recommended_body_pt_ui, 1)} pt (${fmt(res.recommended_body_css_px, 1)} CSS px)`;
+    $("chk-x-angle").textContent = `${fmt(res.x_angle_arcmin, 1)}′`;
+    $("chk-cap-angle").textContent = `${fmt(res.cap_angle_arcmin, 1)}′`;
+    $("chk-x-mm").textContent = `${fmt(res.x_height_mm, 2)} mm`;
+    $("preview-active-label").textContent = `${fmt(res.pt_ui, 1)} pt (${fmt(res.font_css_px, 1)} CSS px)`;
+
+    renderVisuals(res);
+  }
+
+  function renderVisuals(res) {
+    renderWarnings(res.warnings);
+    renderSpecimen(res);
+    renderGeometrySVG(res);
+    renderSpectrumSVG(res);
+    renderAudit(res.evaluations);
+    $("klv-meta").textContent = res.klv_factor != null
+      ? `${tr("metric_klv")}: ×${fmt(res.klv_factor, 2)} · Visus ${fmt(res.visus, 2)}`
+      : `Visus ${fmt(res.visus, 2)}`;
+  }
+
+  function renderWarnings(warnings) {
+    const box = $("warnings-box");
+    if (!warnings || warnings.length === 0) {
+      box.classList.add("hidden");
+      box.innerHTML = "";
+      return;
+    }
+    box.classList.remove("hidden");
+    box.innerHTML = warnings.map((w) => `<div>! ${tr(`warn_${w}`)}</div>`).join("");
+  }
+
+  // --- Visual 1: 1:1 Type Preview ---
+  function renderSpecimen(res) {
+    const el = $("specimen-text");
+    const para = $("specimen-paragraph");
+    const wrap = $("specimen-text-wrap");
+    const cssPx = Math.min(160, Math.max(7, res.font_css_px));
+
+    el.style.fontFamily = state.css_family;
+    el.style.fontSize = `${cssPx}px`;
+    para.style.fontFamily = state.css_family;
+    para.style.fontSize = `${Math.min(48, cssPx)}px`;
+
+    const capPx = cssPx * res.cap_ratio;
+    const xPx = cssPx * res.x_ratio;
+    const baselineFromBottom = cssPx * 0.16;
+
+    wrap.querySelector(".guide-base").style.bottom = `${baselineFromBottom}px`;
+    wrap.querySelector(".guide-x").style.bottom = `${baselineFromBottom + xPx}px`;
+    wrap.querySelector(".guide-cap").style.bottom = `${baselineFromBottom + capPx}px`;
+
+    $("specimen-dims").innerHTML = `
+      <span>em: ${fmt(res.font_css_px, 1)} CSS px (${fmt(res.font_dev_px, 1)} Panel px)</span>
+      <span>x: ${fmt(res.x_height_mm, 2)} mm (${fmt(res.x_height_dev_px, 1)} px)</span>
+      <span>H: ${fmt(res.cap_height_mm, 2)} mm</span>
+      <span>Print: ${fmt(res.pt_physical, 1)} pt</span>
+    `;
+  }
+
+  // --- Visual 2: Eye <-> Display Optical Geometry ---
+  function renderGeometrySVG(res) {
+    const svg = $("svg-geometry");
+    const W = 760;
+    const H = 190;
+    const cy = 96;
+    const eyeX = 68;
+    const minDispX = 240;
+    const maxDispX = 610;
+
+    const clampedD = Math.min(150, Math.max(30, res.distance_cm));
+    const dispX = minDispX + ((clampedD - 30) / (150 - 30)) * (maxDispX - minDispX);
+
+    const trueHalfRad = ((res.x_angle_arcmin / 60) * Math.PI) / 180 / 2;
+    const trueHalfPx = (dispX - eyeX) * Math.tan(trueHalfRad);
+    const visualFactor = Math.max(1, Math.min(40, 25 / Math.max(trueHalfPx, 0.5)));
+    const xHalfPx = Math.min(46, Math.max(11, trueHalfPx * visualFactor));
+    const capHalfPx = Math.min(60, xHalfPx * (res.cap_ratio / res.x_ratio));
+
+    $("geom-scale-note").textContent = `${tr("viz_geometry_note")} (≈ ×${Math.round(visualFactor)})`;
+
+    const arcRadius = Math.min(88, (dispX - eyeX) * 0.30);
+    const coneAngleRad = Math.atan2(xHalfPx, dispX - eyeX);
+    const arcX = eyeX + arcRadius * Math.cos(coneAngleRad);
+    const arcY1 = cy - arcRadius * Math.sin(coneAngleRad);
+    const arcY2 = cy + arcRadius * Math.sin(coneAngleRad);
+    const angleLabelX = Math.max(eyeX + 64, (eyeX + dispX) / 2);
+    const topLabelY = Math.max(18, cy - capHalfPx - 12);
+    const botLabelY = Math.min(H - 34, cy + capHalfPx + 17);
+
+    svg.innerHTML = `
+      <line x1="20" y1="${cy}" x2="${W - 20}" y2="${cy}" stroke="#E6E4DC" stroke-width="1" />
+
+      <polygon points="${eyeX},${cy} ${dispX},${cy - capHalfPx} ${dispX},${cy + capHalfPx}" fill="#EAE8E1" opacity="0.65" />
+      <polygon points="${eyeX},${cy} ${dispX},${cy - xHalfPx} ${dispX},${cy + xHalfPx}" fill="#D9531E" opacity="0.14" />
+
+      <line x1="${eyeX}" y1="${cy}" x2="${dispX}" y2="${cy - capHalfPx}" stroke="#8A877E" stroke-width="1" stroke-dasharray="3 3" />
+      <line x1="${eyeX}" y1="${cy}" x2="${dispX}" y2="${cy + capHalfPx}" stroke="#8A877E" stroke-width="1" stroke-dasharray="3 3" />
+      <line x1="${eyeX}" y1="${cy}" x2="${dispX}" y2="${cy - xHalfPx}" stroke="#D9531E" stroke-width="1.4" />
+      <line x1="${eyeX}" y1="${cy}" x2="${dispX}" y2="${cy + xHalfPx}" stroke="#D9531E" stroke-width="1.4" />
+
+      <path d="M ${arcX} ${arcY1} A ${arcRadius} ${arcRadius} 0 0 1 ${arcX} ${arcY2}" fill="none" stroke="#D9531E" stroke-width="1.5" />
+      <text x="${angleLabelX}" y="${topLabelY}" text-anchor="middle" font-family="Consolas, monospace" font-size="11.5" font-weight="600" fill="#D9531E">
+        αₓ = ${fmt(res.x_angle_arcmin, 1)}′ (${fmt(res.x_angle_deg, 2)}°)
+      </text>
+      <text x="${angleLabelX}" y="${botLabelY}" text-anchor="middle" font-family="Consolas, monospace" font-size="10.5" fill="#5F5D57">
+        α_H = ${fmt(res.cap_angle_arcmin, 1)}′ (${fmt(res.cap_angle_deg, 2)}°)
+      </text>
+
+      <path d="M ${eyeX - 24} ${cy} Q ${eyeX - 10} ${cy - 14} ${eyeX + 4} ${cy} Q ${eyeX - 10} ${cy + 14} ${eyeX - 24} ${cy} Z"
+            fill="#FFFFFF" stroke="#1C1C1A" stroke-width="1.5" />
+      <circle cx="${eyeX - 8}" cy="${cy}" r="4.5" fill="#1C1C1A" />
+      <circle cx="${eyeX - 6.5}" cy="${cy - 1.5}" r="1.2" fill="#FFFFFF" />
+      <text x="${eyeX - 10}" y="${cy + 30}" text-anchor="middle" font-size="10.5" font-weight="600" fill="#5F5D57">${tr("viz_eye")}</text>
+
+      <line x1="${dispX}" y1="20" x2="${dispX}" y2="${H - 28}" stroke="#1C1C1A" stroke-width="2" />
+      <line x1="${dispX + 6}" y1="${cy - capHalfPx}" x2="${dispX + 6}" y2="${cy + capHalfPx}" stroke="#5F5D57" stroke-width="3" />
+      <line x1="${dispX}" y1="${cy - xHalfPx}" x2="${dispX}" y2="${cy + xHalfPx}" stroke="#D9531E" stroke-width="4" />
+
+      <text x="${dispX + 16}" y="${cy - xHalfPx + 4}" font-family="Consolas, monospace" font-size="11.5" font-weight="600" fill="#D9531E">
+        x = ${fmt(res.x_height_mm, 2)} mm
+      </text>
+      <text x="${dispX + 16}" y="${cy - xHalfPx + 18}" font-family="Consolas, monospace" font-size="10.5" fill="#5F5D57">
+        (${fmt(res.x_height_dev_px, 1)} px)
+      </text>
+      <text x="${dispX + 16}" y="${cy + capHalfPx - 2}" font-family="Consolas, monospace" font-size="10.5" fill="#5F5D57">
+        H = ${fmt(res.cap_height_mm, 2)} mm
+      </text>
+      <text x="${dispX}" y="13" text-anchor="middle" font-size="10.5" font-weight="600" fill="#5F5D57">${tr("viz_display")}</text>
+
+      <line x1="${eyeX}" y1="${H - 16}" x2="${dispX}" y2="${H - 16}" stroke="#1C1C1A" stroke-width="1" />
+      <line x1="${eyeX}" y1="${H - 21}" x2="${eyeX}" y2="${H - 11}" stroke="#1C1C1A" stroke-width="1" />
+      <line x1="${dispX}" y1="${H - 21}" x2="${dispX}" y2="${H - 11}" stroke="#1C1C1A" stroke-width="1" />
+      <rect x="${(eyeX + dispX) / 2 - 42}" y="${H - 25}" width="84" height="17" fill="#FFFFFF" />
+      <text x="${(eyeX + dispX) / 2}" y="${H - 12}" text-anchor="middle" font-family="Consolas, monospace" font-size="11" font-weight="600" fill="#1C1C1A">
+        D = ${fmt(res.distance_cm, 0)} cm
+      </text>
+    `;
+  }
+
+  // --- Visual 3: Standards Spectrum ---
+  function renderSpectrumSVG(res) {
+    const svg = $("svg-spectrum");
+    const W = 760;
+    const padL = 24;
+    const padR = 24;
+    const barW = W - padL - padR;
+    const minA = 6;
+    const maxA = 36;
+    const toX = (arcmin) =>
+      padL + ((Math.min(maxA, Math.max(minA, arcmin)) - minA) / (maxA - minA)) * barW;
+
+    const xOverCap = res.x_ratio / res.cap_ratio;
+    const dinK = ({ good: 0.7, medium: 0.85, poor: 1.0 }[res.lighting] || 0.7) / res.visus;
+
+    const markers = [
+      { label: "Legge CPS", val: 12.0, y: 18, anchor: "end", dx: -4, color: "#5F5D57" },
+      { label: state.lang === "de" ? "DIN Lesetext" : "DIN Body", val: 13.0 * dinK, y: 36, anchor: "start", dx: 5, color: "#1C1C1A" },
+      { label: "ISO 9241 Min", val: 16.0 * xOverCap, y: 92, anchor: "end", dx: -4, color: "#5F5D57" },
+      { label: state.lang === "de" ? "ISO 9241 Empf." : "ISO 9241 Rec.", val: 21.0 * xOverCap, y: 105, anchor: "start", dx: 5, color: "#2E6F40" },
+      { label: state.lang === "de" ? "DIN Schautext" : "DIN Display", val: 20.0 * dinK, y: 18, anchor: "start", dx: 5, color: "#5F5D57" },
+    ];
+
+    const ticks = [6, 10, 12, 16, 20, 24, 30, 36];
+    const currentX = toX(res.x_angle_arcmin);
+
+    const tickMarkup = ticks
+      .map(
+        (tk) => `
+        <line x1="${toX(tk)}" y1="54" x2="${toX(tk)}" y2="68" stroke="#8A877E" stroke-width="1" />
+        <text x="${toX(tk)}" y="79" text-anchor="middle" font-family="Consolas, monospace" font-size="9.5" fill="#8A877E">${tk}′</text>
+      `
+      )
+      .join("");
+
+    const markerMarkup = markers
+      .map((m) => {
+        const mx = toX(m.val);
+        const top = m.y < 54;
+        return `
+          <line x1="${mx}" y1="${top ? m.y + 3 : 66}" x2="${mx}" y2="${top ? 54 : m.y - 9}" stroke="${m.color}" stroke-width="1" stroke-dasharray="2 2" />
+          <text x="${mx + m.dx}" y="${m.y}" text-anchor="${m.anchor}" font-size="9.5" fill="${m.color}">${m.label} (${fmt(m.val, 1)}′)</text>
+        `;
+      })
+      .join("");
+
+    svg.innerHTML = `
+      <rect x="${padL}" y="56" width="${toX(12) - padL}" height="8" fill="#F7E5E3" />
+      <rect x="${toX(12)}" y="56" width="${toX(18) - toX(12)}" height="8" fill="#E6F1E9" />
+      <rect x="${toX(18)}" y="56" width="${padL + barW - toX(18)}" height="8" fill="#EAE8E1" />
+      <rect x="${padL}" y="56" width="${barW}" height="8" fill="none" stroke="#B7B3A6" stroke-width="1" />
+      ${tickMarkup}
+      ${markerMarkup}
+      <line x1="${currentX}" y1="47" x2="${currentX}" y2="72" stroke="#D9531E" stroke-width="2.5" />
+      <circle cx="${currentX}" cy="60" r="4.5" fill="#D9531E" stroke="#FFFFFF" stroke-width="1.5" />
+    `;
+  }
+
+  function renderAudit(evaluations) {
+    const grid = $("audit-grid");
+    grid.innerHTML = "";
+    evaluations.forEach((ev) => {
+      const card = document.createElement("div");
+      card.className = "audit-item";
+      const refTag = ev.reference === "x_height" ? "x" : "H";
+      card.innerHTML = `
+        <div class="audit-top">
+          <span class="audit-name">${tr(`preset_${ev.preset_id}`).split("(")[0].trim()}</span>
+          <span class="badge badge-${ev.status}">${tr(`status_${ev.status}`)}</span>
+        </div>
+        <div class="audit-nums">${refTag}: ${fmt(ev.actual_arcmin, 1)}′ / ${fmt(ev.required_arcmin, 1)}′ (${Math.round(ev.ratio * 100)} %)</div>
+      `;
+      grid.appendChild(card);
+    });
+  }
+
+  function renderCompare(rows) {
+    state.lastCompare = rows;
+    if (!rows || !rows.length) return;
+    const r0 = rows[0];
+    $("live-ppi-badge").textContent = `${fmt(r0.ppi_native, 1)} PPI`;
+    $("compare-summary").textContent =
+      `${fmt(state.diagonal_in, 0)}″ · ${state.width_px}×${state.height_px} (${fmt(r0.ppi_native, 1)} PPI) · ${Math.round(r0.scale_factor * 100)} % · D = ${fmt(r0.distance_cm, 0)} cm · ${r0.font_name}`;
+
+    const tbody = $("compare-tbody");
+    tbody.innerHTML = "";
+    rows.forEach((r) => {
+      const trEl = document.createElement("tr");
+      const refLabel = r.reference === "x_height" ? "x" : "H";
+      trEl.innerHTML = `
+        <td>${tr(`preset_${r.preset_id}`)}</td>
+        <td>${refLabel}</td>
+        <td class="num">${fmt(r.target_arcmin, 1)}′</td>
+        <td class="num">${fmt(r.x_height_mm, 2)}</td>
+        <td class="num">${fmt(r.cap_height_mm, 2)}</td>
+        <td class="num"><strong>${fmt(r.pt_ui, 1)}</strong></td>
+        <td class="num">${fmt(r.font_css_px, 1)}</td>
+        <td class="num">${fmt(r.pt_physical, 1)}</td>
+        <td class="num">${fmt(r.font_dev_px, 1)}</td>
+      `;
+      tbody.appendChild(trEl);
+    });
+  }
+
+  async function recompute() {
+    const payload = buildPayload();
+    try {
+      if (state.mode === "recommend") {
+        const bundle = await apiCall("recommend", payload);
+        renderRecommend(bundle);
+      } else if (state.mode === "check") {
+        const res = await apiCall("check", payload);
+        renderCheck(res);
+      } else {
+        const rows = await apiCall("compare", payload);
+        renderCompare(rows);
+      }
+    } catch (err) {
+      console.error("Calculation error:", err);
+    }
+  }
+
+  function syncDiagChips() {
+    document.querySelectorAll("#diag-chips .chip").forEach((btn) => {
+      btn.classList.toggle("active", parseFloat(btn.dataset.diag) === state.diagonal_in);
+    });
+  }
+
+  function syncVisusChips() {
+    document.querySelectorAll("#visus-chips .chip").forEach((btn) => {
+      btn.classList.toggle("active", Math.abs(parseFloat(btn.dataset.visus) - state.visus) < 0.01);
+    });
+  }
+
+  function wireEvents() {
+    // Top mode tabs
+    document.querySelectorAll("[data-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.mode = btn.dataset.mode;
+        document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("active", b === btn));
+        updateModeVisibility();
+        recompute();
+      });
+    });
+
+    // Language switch
+    document.querySelectorAll("[data-lang]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.lang = btn.dataset.lang;
+        document.querySelectorAll("[data-lang]").forEach((b) => b.classList.toggle("active", b === btn));
+        applyTranslations();
+        populateResolutions();
+        if (state.mode === "recommend" && state.lastRecommend) renderRecommend(state.lastRecommend);
+        else if (state.mode === "check" && state.lastCheck) renderCheck(state.lastCheck);
+        else if (state.mode === "compare" && state.lastCompare) renderCompare(state.lastCompare);
+      });
+    });
+
+    // Clickable recommendation cards (select which role is shown 1:1 below)
+    document.querySelectorAll("[data-role]").forEach((card) => {
+      card.addEventListener("click", () => {
+        state.activeRole = card.dataset.role;
+        document.querySelectorAll("[data-role]").forEach((c) => c.classList.toggle("active", c === card));
+        if (state.lastRecommend) renderRecommend(state.lastRecommend);
+      });
+    });
+
+    // Step 1: Diagonal
+    $("input-diagonal").addEventListener("input", (e) => {
+      const v = parseFloat(e.target.value);
+      if (v > 3) {
+        state.diagonal_in = v;
+        syncDiagChips();
+        recompute();
+      }
+    });
+    document.querySelectorAll("#diag-chips .chip").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.diagonal_in = parseFloat(btn.dataset.diag);
+        $("input-diagonal").value = state.diagonal_in;
+        syncDiagChips();
+        recompute();
+      });
+    });
+
+    // Step 1: Resolution
+    $("input-resolution").addEventListener("change", (e) => {
+      state.res_preset = e.target.value;
+      const isCustom = state.res_preset === "custom";
+      $("custom-res-row").classList.toggle("hidden", !isCustom);
+      if (!isCustom) {
+        const rp = state.resolution_presets.find((x) => x.id === state.res_preset);
+        if (rp) {
+          state.width_px = rp.width;
+          state.height_px = rp.height;
+          $("input-res-w").value = rp.width;
+          $("input-res-h").value = rp.height;
+        }
+      }
+      recompute();
+    });
+    $("input-res-w").addEventListener("input", (e) => {
+      const v = parseInt(e.target.value, 10);
+      if (v >= 320) { state.width_px = v; recompute(); }
+    });
+    $("input-res-h").addEventListener("input", (e) => {
+      const v = parseInt(e.target.value, 10);
+      if (v >= 240) { state.height_px = v; recompute(); }
+    });
+
+    // Step 1: OS Scale
+    document.querySelectorAll("[data-scale]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.scale_factor = parseFloat(btn.dataset.scale);
+        document.querySelectorAll("[data-scale]").forEach((b) => b.classList.toggle("active", b === btn));
+        recompute();
+      });
+    });
+
+    // Step 2: Distance
+    $("input-distance").addEventListener("input", (e) => {
+      const v = parseFloat(e.target.value);
+      if (v >= 10) {
+        state.distance_cm = v;
+        $("range-distance").value = Math.min(150, Math.max(30, v));
+        recompute();
+      }
+    });
+    $("range-distance").addEventListener("input", (e) => {
+      state.distance_cm = parseFloat(e.target.value);
+      $("input-distance").value = state.distance_cm;
+      recompute();
+    });
+
+    // Step 3: Font
+    $("input-font").addEventListener("change", (e) => {
+      const f = state.fonts.find((x) => x.id === e.target.value);
+      if (!f) return;
+      state.font_id = f.id;
+      state.font_name = f.name;
+      state.css_family = f.css_family;
+      state.x_ratio = f.x_ratio;
+      state.cap_ratio = f.cap_ratio;
+      $("input-x-ratio").value = f.x_ratio.toFixed(3);
+      $("input-cap-ratio").value = f.cap_ratio.toFixed(3);
+      updateFontBadge();
+      recompute();
+    });
+
+    $("btn-pick-font").addEventListener("click", async () => {
+      if (!state.supports_file_picker) return;
+      try {
+        const fm = await apiCall("pick_font_file");
+        if (!fm) return;
+        const idx = state.fonts.findIndex((x) => x.id === fm.id);
+        if (idx >= 0) state.fonts[idx] = fm;
+        else state.fonts.unshift(fm);
+        state.font_id = fm.id;
+        state.font_name = fm.name;
+        state.css_family = fm.css_family;
+        state.x_ratio = fm.x_ratio;
+        state.cap_ratio = fm.cap_ratio;
+        populateFonts();
+        $("input-x-ratio").value = fm.x_ratio.toFixed(4);
+        $("input-cap-ratio").value = fm.cap_ratio.toFixed(4);
+        updateFontBadge();
+        recompute();
+      } catch (err) {
+        alert(String(err));
+      }
+    });
+
+    // Check mode inputs
+    $("input-check-value").addEventListener("input", (e) => {
+      const v = parseFloat(e.target.value);
+      if (v > 0) { state.check_value = v; recompute(); }
+    });
+    $("input-check-unit").addEventListener("change", (e) => {
+      state.check_unit = e.target.value;
+      recompute();
+    });
+
+    // Fine-tuning: Visus, Lighting, Ratios, KLV
+    $("input-visus").addEventListener("input", (e) => {
+      const v = parseFloat(e.target.value);
+      if (v > 0.05) { state.visus = v; syncVisusChips(); recompute(); }
+    });
+    document.querySelectorAll("#visus-chips .chip").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.visus = parseFloat(btn.dataset.visus);
+        $("input-visus").value = state.visus;
+        syncVisusChips();
+        recompute();
+      });
+    });
+    document.querySelectorAll("[data-lighting]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.lighting = btn.dataset.lighting;
+        document.querySelectorAll("[data-lighting]").forEach((b) => b.classList.toggle("active", b === btn));
+        recompute();
+      });
+    });
+    $("input-x-ratio").addEventListener("input", (e) => {
+      const v = parseFloat(e.target.value);
+      if (v > 0.1 && v < 1.2) { state.x_ratio = v; updateFontBadge(); recompute(); }
+    });
+    $("input-cap-ratio").addEventListener("input", (e) => {
+      const v = parseFloat(e.target.value);
+      if (v > 0.1 && v < 1.2) { state.cap_ratio = v; updateFontBadge(); recompute(); }
+    });
+    $("input-klv-all").addEventListener("change", (e) => {
+      state.apply_klv_to_all = e.target.checked;
+      recompute();
+    });
+  }
+
+  async function init() {
+    const boot = await apiCall("get_bootstrap");
+    state.lang = boot.initial_lang || "de";
+    state.translations = boot.translations;
+    state.fonts = boot.fonts;
+    state.resolution_presets = boot.resolution_presets;
+    state.supports_file_picker = Boolean(boot.supports_file_picker);
+
+    $("btn-pick-font").classList.toggle("hidden", !state.supports_file_picker);
+    document.querySelectorAll("[data-lang]").forEach((b) => b.classList.toggle("active", b.dataset.lang === state.lang));
+
+    populateResolutions();
+    populateFonts();
+    applyTranslations();
+    updateModeVisibility();
+    wireEvents();
+    await recompute();
+  }
+
+  if (hasPyWebView()) {
+    init();
+  } else {
+    window.addEventListener("pywebviewready", init, { once: true });
+    window.addEventListener("DOMContentLoaded", () => {
+      setTimeout(() => {
+        if (!state.fonts.length) init();
+      }, 60);
+    });
+  }
+})();

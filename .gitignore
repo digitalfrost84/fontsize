@@ -1,0 +1,16 @@
+# Python environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+build/
+dist/
+
+# IDE & OS metadata
+.idea/
+.vscode/
+desktop.ini
+Thumbs.db
+.DS_Store

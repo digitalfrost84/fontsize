@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Schriftgrößen-Instrument · DIN 1450 / ISO 9241-303</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="instrument">
+    <!-- TOP BAR -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <div>
+          <h1 id="t-app-title">Schriftgrößen-Instrument</h1>
+          <p id="t-app-subtitle" class="subtitle">Optimale Schriftgrößen für dein Setup · DIN 1450, ISO 9241-303, ANSI/HFES 100</p>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="segmented" role="tablist" aria-label="Mode">
+          <button type="button" class="seg-btn active" data-mode="recommend" id="t-mode-recommend">Empfehlung</button>
+          <button type="button" class="seg-btn" data-mode="check" id="t-mode-check">Größe prüfen</button>
+          <button type="button" class="seg-btn" data-mode="compare" id="t-mode-compare">Alle Normen</button>
+        </div>
+
+        <div class="segmented lang-switch" role="group" aria-label="Language">
+          <button type="button" class="seg-btn active" data-lang="de">DE</button>
+          <button type="button" class="seg-btn" data-lang="en">EN</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- MAIN TWO-COLUMN LAYOUT -->
+    <main class="workspace">
+      <!-- Setup Panel -->
+      <aside class="control-panel">
+        <!-- STEP 1: MY MONITOR -->
+        <section class="panel-group">
+          <div class="group-header">
+            <span class="group-index">01</span>
+            <h2 id="t-step-monitor">Mein Monitor</h2>
+            <span class="header-readout" id="live-ppi-badge">91,8 PPI</span>
+          </div>
+
+          <div class="field">
+            <div class="slider-head">
+              <label for="input-diagonal" id="t-label-diagonal">Diagonale</label>
+              <div class="num-unit">
+                <input type="number" id="input-diagonal" value="32" min="4" max="100" step="0.5" />
+                <span>″</span>
+              </div>
+            </div>
+            <div class="chip-row" id="diag-chips">
+              <button type="button" class="chip" data-diag="14">14″</button>
+              <button type="button" class="chip" data-diag="24">24″</button>
+              <button type="button" class="chip" data-diag="27">27″</button>
+              <button type="button" class="chip active" data-diag="32">32″</button>
+              <button type="button" class="chip" data-diag="34">34″</button>
+            </div>
+          </div>
+
+          <label class="field">
+            <span class="field-label" id="t-label-resolution">Auflösung</span>
+            <select id="input-resolution"></select>
+          </label>
+
+          <div class="field-row hidden" id="custom-res-row">
+            <label class="field">
+              <span class="field-label">W (px)</span>
+              <input type="number" id="input-res-w" value="2560" min="320" max="15360" step="1" />
+            </label>
+            <label class="field">
+              <span class="field-label">H (px)</span>
+              <input type="number" id="input-res-h" value="1440" min="240" max="8640" step="1" />
+            </label>
+          </div>
+
+          <label class="field">
+            <span class="field-label" id="t-label-scale">Windows / OS-Skalierung</span>
+            <div class="segmented segmented-scale" id="scale-group">
+              <button type="button" class="seg-btn active" data-scale="1">100%</button>
+              <button type="button" class="seg-btn" data-scale="1.25">125%</button>
+              <button type="button" class="seg-btn" data-scale="1.5">150%</button>
+              <button type="button" class="seg-btn" data-scale="1.75">175%</button>
+              <button type="button" class="seg-btn" data-scale="2">200%</button>
+            </div>
+          </label>
+        </section>
+
+        <!-- STEP 2: VIEWING DISTANCE -->
+        <section class="panel-group">
+          <div class="group-header">
+            <span class="group-index">02</span>
+            <h2 id="t-step-distance">Sitzabstand</h2>
+          </div>
+
+          <div class="slider-field">
+            <div class="slider-head">
+              <label for="input-distance" id="t-label-distance">Abstand Auge ↔ Bildschirm</label>
+              <div class="num-unit">
+                <input type="number" id="input-distance" value="70" min="15" max="1000" step="1" />
+                <span>cm</span>
+              </div>
+            </div>
+            <input type="range" id="range-distance" min="30" max="150" step="1" value="70" />
+            <div class="ticks ticks-positioned">
+              <span style="left: 0%">30</span>
+              <span style="left: 16.7%">50</span>
+              <span style="left: 33.3%">70</span>
+              <span style="left: 58.3%">100</span>
+              <span style="left: 100%" class="tick-end">150 cm</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- STEP 3: TYPEFACE -->
+        <section class="panel-group">
+          <div class="group-header">
+            <span class="group-index">03</span>
+            <h2 id="t-step-font">Schriftart</h2>
+            <span class="header-readout" id="live-font-ratio">x 0,50 · H 0,70</span>
+          </div>
+
+          <div class="font-row">
+            <select id="input-font"></select>
+            <button type="button" class="btn-outline" id="btn-pick-font">TTF/OTF…</button>
+          </div>
+        </section>
+
+        <!-- CHECK MODE INPUT (only shown in "Größe prüfen" tab) -->
+        <section class="panel-group panel-highlight hidden" id="group-check-input">
+          <div class="group-header">
+            <span class="group-index">04</span>
+            <h2 id="t-section-input-size">Aktuell eingestellte Größe</h2>
+          </div>
+          <div class="field-row">
+            <label class="field">
+              <span class="field-label" id="t-label-value">Größe</span>
+              <input type="number" id="input-check-value" value="11" min="0.5" max="400" step="0.5" />
+            </label>
+            <label class="field">
+              <span class="field-label" id="t-label-unit">Einheit</span>
+              <select id="input-check-unit">
+                <option value="ui_pt" id="t-unit-ui-pt">pt (Windows / Word / IDE)</option>
+                <option value="css_px" id="t-unit-css-px">px (Web / CSS)</option>
+                <option value="phys_pt" id="t-unit-phys-pt">pt (Print / physisch)</option>
+                <option value="dev_px" id="t-unit-dev-px">px (Panel-Gerätepixel)</option>
+                <option value="x_mm" id="t-unit-x-mm">mm (Mittellänge x)</option>
+                <option value="cap_mm" id="t-unit-cap-mm">mm (Versalhöhe H)</option>
+              </select>
+            </label>
+          </div>
+        </section>
+
+        <!-- Fine-Tuning -->
+        <details class="advanced-drawer" id="advanced-drawer">
+          <summary id="t-step-advanced">Feinabstimmung (Sehschärfe, Licht, Norm)</summary>
+          <div class="advanced-body">
+            <div class="slider-field">
+              <div class="slider-head">
+                <label for="input-visus" id="t-label-visus">Sehschärfe (Visus)</label>
+                <div class="num-unit">
+                  <input type="number" id="input-visus" value="0.7" min="0.1" max="1.5" step="0.05" />
+                </div>
+              </div>
+              <div class="chip-row" id="visus-chips">
+                <button type="button" class="chip" data-visus="1.0" id="t-visus-normal">Normal (1,0)</button>
+                <button type="button" class="chip active" data-visus="0.7" id="t-visus-din">DIN-Norm (0,7)</button>
+                <button type="button" class="chip" data-visus="0.5" id="t-visus-senior">Komfort (0,5)</button>
+                <button type="button" class="chip" data-visus="0.4" id="t-visus-low">Barrierefrei (0,4)</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <span class="field-label" id="t-label-lighting">Raumbeleuchtung (DIN 1450)</span>
+              <div class="segmented segmented-full" id="lighting-group">
+                <button type="button" class="seg-btn active" data-lighting="good" id="t-lighting-good">Gut</button>
+                <button type="button" class="seg-btn" data-lighting="medium" id="t-lighting-medium">Mittel</button>
+                <button type="button" class="seg-btn" data-lighting="poor" id="t-lighting-poor">Schlecht</button>
+              </div>
+            </div>
+
+            <div class="field-row">
+              <label class="field">
+                <span class="field-label" id="t-label-x-ratio">Mittellänge (x / em)</span>
+                <input type="number" id="input-x-ratio" value="0.500" min="0.25" max="0.85" step="0.005" />
+              </label>
+              <label class="field">
+                <span class="field-label" id="t-label-cap-ratio">Versalhöhe (H / em)</span>
+                <input type="number" id="input-cap-ratio" value="0.700" min="0.40" max="0.95" step="0.005" />
+              </label>
+            </div>
+
+            <label class="checkbox-field">
+              <input type="checkbox" id="input-klv-all" />
+              <span id="t-label-klv-all">DIN-1450-Korrektur (K_LV) auch auf ISO/HFES/Legge anwenden</span>
+            </label>
+          </div>
+        </details>
+      </aside>
+
+      <!-- Readout & Visualizations -->
+      <section class="readout-area">
+        <!-- MODE 1: RECOMMEND (Default) -->
+        <div id="view-recommend">
+          <div class="answer-header">
+            <div>
+              <h2 id="t-rec-heading">Empfohlene Schriftgrößen für dein Setup</h2>
+              <p class="answer-summary" id="setup-summary">—</p>
+            </div>
+            <span class="iso-pill" id="iso-pill">ISO 9241-303: —</span>
+          </div>
+
+          <!-- 3 Clickable Role Cards -->
+          <div class="role-cards" id="role-cards">
+            <button type="button" class="role-card" data-role="consult">
+              <span class="role-tag" id="t-card-consult-title">Kleintext &amp; UI</span>
+              <strong class="role-pt" id="rec-consult-pt">—</strong>
+              <span class="role-px" id="rec-consult-px">—</span>
+              <span class="role-meta" id="rec-consult-meta">—</span>
+              <span class="role-desc" id="t-card-consult-desc">Menüs, Fußnoten, Labels (DIN 1450 Konsultation)</span>
+            </button>
+
+            <button type="button" class="role-card active" data-role="body">
+              <span class="role-tag" id="t-card-body-title">Fließtext &amp; Lesen</span>
+              <strong class="role-pt" id="rec-body-pt">—</strong>
+              <span class="role-px" id="rec-body-px">—</span>
+              <span class="role-meta" id="rec-body-meta">—</span>
+              <span class="role-desc" id="t-card-body-desc">Dokumente, Code, Artikel (DIN 1450 Lesetext)</span>
+            </button>
+
+            <button type="button" class="role-card" data-role="display">
+              <span class="role-tag" id="t-card-display-title">Überschriften</span>
+              <strong class="role-pt" id="rec-display-pt">—</strong>
+              <span class="role-px" id="rec-display-px">—</span>
+              <span class="role-meta" id="rec-display-meta">—</span>
+              <span class="role-desc" id="t-card-display-desc">Titel &amp; Hervorhebungen (DIN 1450 Schautext)</span>
+            </button>
+          </div>
+
+          <p class="explainer-line" id="t-rec-explainer">
+            Stelle den pt-Wert direkt in Windows, Word oder deiner IDE ein (oder den px-Wert in CSS) — Monitorgröße und OS-Skalierung sind bereits eingerechnet.
+          </p>
+        </div>
+
+        <!-- MODE 2: CHECK EXISTING SIZE -->
+        <div id="view-check-banner" class="hidden">
+          <div class="verdict-card" id="verdict-card">
+            <div class="verdict-main">
+              <span class="verdict-kicker" id="t-check-heading">Prüfung deiner aktuellen Schriftgröße</span>
+              <strong class="verdict-text" id="verdict-text">—</strong>
+              <span class="verdict-rec" id="verdict-rec">—</span>
+            </div>
+            <div class="verdict-metrics">
+              <div><span id="t-metric-x-angle">Sehwinkel x</span><strong id="chk-x-angle">—</strong></div>
+              <div><span id="t-metric-cap-angle">Sehwinkel H</span><strong id="chk-cap-angle">—</strong></div>
+              <div><span id="t-metric-x-mm">Mittellänge</span><strong id="chk-x-mm">—</strong></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SHARED VISUAL PROOF (for Recommend & Check) -->
+        <div id="view-visuals">
+          <div class="warnings-box hidden" id="warnings-box"></div>
+
+          <!-- Visual 1: 1:1 Live Type Preview -->
+          <article class="viz-card">
+            <div class="viz-header">
+              <h3 id="t-viz-preview">1:1-Vorschau auf deinem Monitor</h3>
+              <span class="viz-meta" id="preview-active-label">—</span>
+            </div>
+            <div class="specimen-stage">
+              <div class="specimen-canvas">
+                <div class="specimen-text-wrap" id="specimen-text-wrap">
+                  <span class="guide guide-cap"><em>H</em></span>
+                  <span class="guide guide-x"><em>x</em></span>
+                  <span class="guide guide-base"><em>0</em></span>
+                  <div class="specimen-text" id="specimen-text">Hamburgefonstiv 0123</div>
+                </div>
+                <p class="specimen-paragraph" id="specimen-paragraph">
+                  Gute Typografie ist so unauffällig wie möglich — sie macht Text mühelos lesbar.
+                </p>
+              </div>
+              <div class="specimen-dims" id="specimen-dims"></div>
+            </div>
+          </article>
+
+          <!-- Visual 2: Eye <-> Display Optical Geometry -->
+          <article class="viz-card">
+            <div class="viz-header">
+              <h3 id="t-viz-geometry">Geometrie · Auge ↔ Display</h3>
+              <span class="viz-meta" id="geom-scale-note"></span>
+            </div>
+            <div class="svg-wrap">
+              <svg id="svg-geometry" viewBox="0 0 760 190" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Viewing angle geometry"></svg>
+            </div>
+          </article>
+
+          <!-- Visual 3: Standards Spectrum & Audit -->
+          <article class="viz-card">
+            <div class="viz-header">
+              <h3 id="t-viz-spectrum">Einordnung im Normen-Spektrum (Sehwinkel x-Höhe in ′)</h3>
+              <span class="viz-meta" id="klv-meta"></span>
+            </div>
+            <div class="svg-wrap">
+              <svg id="svg-spectrum" viewBox="0 0 760 112" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Standards spectrum"></svg>
+            </div>
+            <div class="audit-grid" id="audit-grid"></div>
+          </article>
+        </div>
+
+        <!-- MODE 3: ALL STANDARDS TABLE -->
+        <div id="view-compare" class="hidden">
+          <article class="viz-card">
+            <div class="viz-header">
+              <h3 id="t-viz-compare">Alle Standards im direkten Vergleich</h3>
+              <span class="viz-meta" id="compare-summary"></span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th id="th-standard">Norm / Textart</th>
+                    <th id="th-ref">Bezug</th>
+                    <th class="num">α (′)</th>
+                    <th class="num">x (mm)</th>
+                    <th class="num">H (mm)</th>
+                    <th class="num">UI pt</th>
+                    <th class="num">CSS px</th>
+                    <th class="num">Print pt</th>
+                    <th class="num">Dev px</th>
+                  </tr>
+                </thead>
+                <tbody id="compare-tbody"></tbody>
+              </table>
+            </div>
+          </article>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
