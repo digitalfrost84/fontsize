@@ -466,16 +466,18 @@
       bEl.textContent = `${Math.max(100, zLo)}\u2060–\u2060${zHi} % Zoom`;
     }
 
-    // 2. Windows / OS scaling & text size (checks 9 pt Segoe UI against DIN consultation 10' x)
+    // 2. Windows / OS scaling & text size: static OS chrome is familiar and scanned
+    // by position/shape (ANSI/HFES allows ~10' H ≈ 7.5' x for non-critical labels,
+    // scaled with K_LV), unlike unfamiliar body text on websites/documents.
     const ptPerBodyMm = bundle.body.pt_ui / bundle.body.font_body_mm;
-    const consultPtSegoe = (bundle.consult.x_height_mm / 0.5) * ptPerBodyMm;
-    const ratio = consultPtSegoe / 9.0;
+    const osChromePtSegoe = (bundle.consult.x_height_mm * 0.75 / 0.5) * ptPerBodyMm;
+    const ratio = osChromePtSegoe / 9.0;
     const curScalePct = Math.round(state.scale_factor * 100);
-    if (ratio <= 1.06) {
+    if (ratio <= 1.05) {
       osEl.textContent = de ? `${curScalePct} % passt` : `${curScalePct}% fits well`;
-      osSub.textContent = de ? "9 pt UI gut lesbar" : "9 pt system UI legible";
-    } else if (ratio <= 1.28) {
-      const txtPct = Math.min(130, Math.max(110, Math.round((ratio * 100) / 5) * 5));
+      osSub.textContent = de ? "bekannte OS-UI gut lesbar" : "familiar OS chrome legible";
+    } else if (ratio <= 1.25) {
+      const txtPct = Math.min(125, Math.max(110, Math.round((ratio * 100) / 5) * 5));
       osEl.textContent = de ? `${curScalePct} % + Text ${txtPct} %` : `${curScalePct}% + Text ${txtPct}%`;
       osSub.textContent = de ? "Barrierefreiheit → Textgröße" : "Accessibility → Text size";
     } else {
