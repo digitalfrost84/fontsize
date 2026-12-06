@@ -128,6 +128,12 @@
       "t-unit-cap-mm": "unit_cap_mm",
       "t-rec-heading": "rec_heading",
       "t-rec-explainer": "rec_explainer",
+      "t-app-guide-browser": "app_guide_browser",
+      "t-app-guide-browser-sub": "app_guide_browser_sub",
+      "t-app-guide-os": "app_guide_os",
+      "t-app-guide-term": "app_guide_term",
+      "t-app-guide-vscode": "app_guide_vscode",
+      "t-app-guide-vscode-sub": "app_guide_vscode_sub",
       "t-card-consult-title": "card_consult_title",
       "t-card-consult-desc": "card_consult_desc",
       "t-card-body-title": "card_body_title",
@@ -429,7 +435,75 @@
     $("preview-active-label").textContent = isTypical && activeSpread
       ? `${activeTitle} · ${tr("font_median_short")} ${fmt(activeRes.pt_ui, 1)} pt (${fmt(activeSpread[0], 1)}–${fmt(activeSpread[1], 1)} pt)`
       : `${activeTitle} · ${fmt(activeRes.pt_ui, 1)} pt (${fmt(activeRes.font_css_px, 1)} CSS px)`;
+    renderAppSettings(bundle);
     renderVisuals(activeRes, isTypical ? activeSpread : null);
+  }
+
+  // --- Practical per-app starting settings (Browser zoom, Windows scale/text, Terminal, VS Code) ---
+  function renderAppSettings(bundle) {
+    const bEl = $("set-browser-val");
+    const osEl = $("set-os-val");
+    const osSub = $("set-os-sub");
+    const tEl = $("set-term-val");
+    const tSub = $("set-term-sub");
+    const vEl = $("set-vscode-val");
+    if (!bEl || !osEl || !tEl || !vEl) return;
+
+    const de = state.lang === "de";
+    const reader = state.profile === "reader";
+    const bodyMin = bundle.body;
+    const bodyTarget = (reader ? bundle.reserve : bundle.recommended).body;
+
+    // 1. Browser page zoom (relative to 16 px root font size; rounded to 5 % steps)
+    const round5 = (x) => Math.max(90, Math.round(x / 5) * 5);
+    const zLo = round5((bodyMin.font_css_px / 16.0) * 100);
+    const zHi = round5((bodyTarget.font_css_px / 16.0) * 100);
+    if (zHi <= 105) {
+      bEl.textContent = "100 % Zoom";
+    } else if (zLo >= zHi) {
+      bEl.textContent = `${zHi} % Zoom`;
+    } else {
+      bEl.textContent = `${Math.max(100, zLo)}\u2060–\u2060${zHi} % Zoom`;
+    }
+
+    // 2. Windows / OS scaling & text size (checks 9 pt Segoe UI against DIN consultation 10' x)
+    const ptPerBodyMm = bundle.body.pt_ui / bundle.body.font_body_mm;
+    const consultPtSegoe = (bundle.consult.x_height_mm / 0.5) * ptPerBodyMm;
+    const ratio = consultPtSegoe / 9.0;
+    const curScalePct = Math.round(state.scale_factor * 100);
+    if (ratio <= 1.06) {
+      osEl.textContent = de ? `${curScalePct} % passt` : `${curScalePct}% fits well`;
+      osSub.textContent = de ? "9 pt UI gut lesbar" : "9 pt system UI legible";
+    } else if (ratio <= 1.28) {
+      const txtPct = Math.min(130, Math.max(110, Math.round((ratio * 100) / 5) * 5));
+      osEl.textContent = de ? `${curScalePct} % + Text ${txtPct} %` : `${curScalePct}% + Text ${txtPct}%`;
+      osSub.textContent = de ? "Barrierefreiheit → Textgröße" : "Accessibility → Text size";
+    } else {
+      const steps = [100, 125, 150, 175, 200, 225, 250];
+      const ideal = curScalePct * ratio;
+      const suggested = steps.find((s) => s >= ideal * 0.94) || 250;
+      osEl.textContent = de ? `Besser ${suggested} %` : `Prefer ${suggested}% scale`;
+      osSub.textContent = de ? `aktuell ${curScalePct} % sehr klein` : `current ${curScalePct}% is small`;
+    }
+
+    // 3 & 4. Terminal / PyCharm (pt) & VS Code / CSS (px) using mono metrics
+    const curFont = state.fonts.find((f) => f.id === state.font_id);
+    const isMono = curFont && curFont.category === "mono";
+    const monoX = isMono ? state.x_ratio : 0.526; // Cascadia Mono / JetBrains Mono range
+    const monoCap = isMono ? state.cap_ratio : 0.714;
+    const cssPerPt = bundle.body.font_css_px / bundle.body.pt_ui;
+    const monoDinPt = (bundle.body.x_height_mm / monoX) * ptPerBodyMm;
+    const isoTargetFactor = reader ? 22.0 / 21.0 : 20.0 / 21.0;
+    const monoTargetPt = Math.max(monoDinPt, ((bundle.iso_rec.cap_height_mm * isoTargetFactor) / monoCap) * ptPerBodyMm);
+
+    const ptLo = Math.round(monoDinPt);
+    const ptHi = Math.max(ptLo, Math.round(monoTargetPt));
+    tEl.textContent = ptLo === ptHi ? `${ptHi}\u00A0pt` : `${ptLo}\u2060–\u2060${ptHi}\u00A0pt`;
+    tSub.textContent = isMono ? state.font_name : "Cascadia / JetBrains Mono";
+
+    const pxLo = Math.round(monoDinPt * cssPerPt);
+    const pxHi = Math.max(pxLo, Math.round(monoTargetPt * cssPerPt));
+    vEl.textContent = pxLo === pxHi ? `${pxHi}\u00A0px` : `${pxLo}\u2060–\u2060${pxHi}\u00A0px`;
   }
 
   // --- Render Check Mode Verdict + Visuals ---
