@@ -405,6 +405,23 @@
       compact ? "profile_compact_hint" : reader ? "profile_reader_hint" : "profile_normal_hint"
     );
 
+    const optLine = $("optimal-range-line");
+    if (optLine && bundle.body && reserve.body) {
+      const de = state.lang === "de";
+      const loPt = bundle.body.pt_ui;
+      const hiPt = Math.max(loPt, reserve.body.pt_ui);
+      const loPx = bundle.body.font_css_px;
+      const hiPx = Math.max(loPx, reserve.body.font_css_px);
+      const label = de ? "Optimaler Fließtext-Bereich:" : "Optimal body-text range:";
+      const ptText = Math.abs(hiPt - loPt) < 0.05
+        ? `${fmt(loPt, 1)}\u00A0pt`
+        : `${fmt(loPt, 1)}\u2060–\u2060${fmt(hiPt, 1)}\u00A0pt`;
+      const pxText = Math.abs(hiPx - loPx) < 0.5
+        ? `${fmt(loPx, 0)}\u00A0px`
+        : `${fmt(loPx, 0)}\u2060–\u2060${fmt(hiPx, 0)}\u00A0px`;
+      optLine.innerHTML = `<span class="opt-dot"></span><span>${label}</span> <strong>${ptText}</strong> <span>(${pxText} CSS)</span>`;
+    }
+
     let activeSpread = null;
     ["consult", "body", "display"].forEach((role) => {
       const m = bundle[role];
@@ -530,8 +547,16 @@
     const card = $("verdict-card");
     card.classList.remove("verdict-warn", "verdict-fail");
 
+    const ptPerArc = res.pt_ui / res.x_angle_arcmin;
+    const xOverCap = res.x_ratio / res.cap_ratio;
+    const optLoPt = res.recommended_body_pt_ui;
+    const optHiPt = Math.max(optLoPt, 22.0 * xOverCap * ptPerArc);
+    const pxPerPt = res.font_css_px / res.pt_ui;
+
     if (dinBody && dinBody.status === "pass") {
-      $("verdict-text").textContent = tr("check_verdict_pass");
+      $("verdict-text").textContent = res.pt_ui > optHiPt * 1.03
+        ? tr("check_verdict_reserve")
+        : tr("check_verdict_pass");
     } else if (dinConsult && dinConsult.status === "pass") {
       card.classList.add("verdict-warn");
       $("verdict-text").textContent = tr("check_verdict_small_body");
@@ -540,7 +565,13 @@
       $("verdict-text").textContent = tr("check_verdict_too_small");
     }
 
-    $("verdict-rec").textContent = `${tr("check_recommend_prefix")} ${fmt(res.recommended_body_pt_ui, 1)} pt (${fmt(res.recommended_body_css_px, 1)} CSS px)`;
+    const optPtStr = Math.abs(optHiPt - optLoPt) < 0.05
+      ? `${fmt(optLoPt, 1)} pt`
+      : `${fmt(optLoPt, 1)}–${fmt(optHiPt, 1)} pt`;
+    const optPxStr = Math.abs(optHiPt - optLoPt) < 0.05
+      ? `${fmt(optLoPt * pxPerPt, 0)} CSS px`
+      : `${fmt(optLoPt * pxPerPt, 0)}–${fmt(optHiPt * pxPerPt, 0)} CSS px`;
+    $("verdict-rec").textContent = `${tr("check_recommend_prefix")} ${optPtStr} (${optPxStr})`;
     $("chk-x-angle").textContent = `${fmt(res.x_angle_arcmin, 1)}′`;
     $("chk-cap-angle").textContent = `${fmt(res.cap_angle_arcmin, 1)}′`;
     $("chk-x-mm").textContent = `${fmt(res.x_height_mm, 2)} mm`;
@@ -722,10 +753,13 @@
     const allPts = [cur];
     rows.forEach((r) => { allPts.push(pt(r.min)); if (r.band) { allPts.push(pt(r.band[0])); if (r.band[1]) allPts.push(pt(r.band[1])); } });
 
-    const tMin = pt(dinBody);
-    const tRec = Math.max(tMin, pt(H(20)));
-    const tRes = Math.max(tRec, pt(H(22)));
-    const tResEnd = Math.max(tRes, pt(H(30)));
+    const tAnyMinNom = Math.min(...rows.map((r) => pt(r.min)));
+    const tAnyMin = tAnyMinNom * 0.98;
+    const tAllMinNom = Math.max(...rows.map((r) => pt(r.min)));
+    const tOptLo = tAllMinNom * 0.98;
+    const tOptHiNom = Math.max(tAllMinNom * 1.15, pt(H(22)));
+    const tOptHi = tOptHiNom;
+    const tResEnd = Math.max(tOptHi, pt(H(30)));
     allPts.push(tResEnd);
 
     const span = Math.max(...allPts) - Math.min(...allPts);
@@ -750,27 +784,34 @@
     const xc = X(cur);
 
     let out = "";
-    const tAnyMinNom = Math.min(...rows.map((r) => pt(r.min)));
-    const tAnyMin = tAnyMinNom * 0.98;
+    // Subtle vertical Optimal column linking the top peak with the 4 norm rows below
+    const xOpt0 = X(tOptLo);
+    const xOpt1 = X(tOptHi);
+    out += `<rect x="${xOpt0}" y="${top - 4}" width="${Math.max(2, xOpt1 - xOpt0)}" height="${rows.length * rowH + 2}" fill="var(--ok)" opacity="0.06" />`;
+    out += `<line x1="${xOpt0}" y1="${top - 4}" x2="${xOpt0}" y2="${top + rows.length * rowH - 2}" stroke="var(--ok)" stroke-width="1" stroke-dasharray="3 3" opacity="0.22" />`;
+    out += `<line x1="${xOpt1}" y1="${top - 4}" x2="${xOpt1}" y2="${top + rows.length * rowH - 2}" stroke="var(--ok)" stroke-width="1" stroke-dasharray="3 3" opacity="0.22" />`;
+
+    // 4-zone Optimal-Peak strip: low red/amber left -> tall rich green Optimal peak -> calmer light green Reserve right
     const zones = [
-      { a: lo, b: tAnyMin, fill: "var(--fail-bg)", op: 1, h: 5, label: "" },
-      { a: tAnyMin, b: tMin * 0.98, fill: "var(--warn)", op: 0.5, h: 8, label: de ? "teilweise" : "partial" },
-      { a: tMin * 0.98, b: tRec, fill: "var(--ok)", op: 0.24, h: 12, label: de ? "lesbar" : "legible" },
-      { a: tRec, b: tRes, fill: "var(--ok)", op: 0.5, h: 16, label: de ? "empfohlen" : "recommended" },
-      { a: tRes, b: hi, fill: "var(--ok)", op: 0.8, h: 20, label: de ? "mit Reserve" : "with reserve" },
+      { a: lo, b: tAnyMin, fill: "var(--fail-bg)", op: 1, h: 5, label: "", isPeak: false },
+      { a: tAnyMin, b: tOptLo, fill: "var(--warn)", op: 0.5, h: 9, label: de ? "knapp" : "tight", isPeak: false },
+      { a: tOptLo, b: tOptHi, fill: "var(--ok)", op: 0.85, h: 20, label: de ? "Optimal" : "Optimal", isPeak: true },
+      { a: tOptHi, b: hi, fill: "var(--ok)", op: 0.24, h: 11, label: de ? "groß / Reserve" : "large / reserve", isPeak: false },
     ];
     zones.forEach((z, i) => {
       if (z.b <= z.a) return;
       const x0 = X(z.a), x1 = X(z.b);
       out += `<rect class="tier-step" data-tier="${i}" x="${x0}" y="${zoneTop + zoneH - z.h}" width="${Math.max(0, x1 - x0)}" height="${z.h}" fill="${z.fill}" opacity="${z.op}" />`;
-      if (z.label && x1 - x0 > 34) {
-        out += `<text x="${(x0 + x1) / 2}" y="${zoneTop + zoneH + 13}" text-anchor="middle" font-size="10" font-weight="600" fill="var(--ink-muted)">${z.label}</text>`;
+      if (z.label && x1 - x0 > 30) {
+        const lColor = z.isPeak ? "var(--ok)" : "var(--ink-muted)";
+        const lWeight = z.isPeak ? "700" : "600";
+        out += `<text x="${(x0 + x1) / 2}" y="${zoneTop + zoneH + 13}" text-anchor="middle" font-size="10" font-weight="${lWeight}" fill="${lColor}">${z.label}</text>`;
       }
     });
 
-    // Tier boundary ticks (skip tick number if it overlaps directly with the orange current-value label)
+    // Clean zone boundary ticks (skip tick number if it overlaps directly with the orange current-value label)
     let lastTickX = -999;
-    [[tAnyMin, tAnyMinNom], [tMin * 0.98, tMin], [tRec, tRec], [tRes, tRes]].forEach(([v, shown]) => {
+    [[tAnyMin, tAnyMinNom], [tOptLo, tAllMinNom], [tOptHi, tOptHiNom]].forEach(([v, shown]) => {
       const x = X(v);
       out += `<line x1="${x}" y1="${zoneTop - 2}" x2="${x}" y2="${zoneTop + zoneH + 2}" stroke="var(--ink-muted)" stroke-width="1.25" />`;
       if (Math.abs(x - xc) > 22 && Math.abs(x - lastTickX) > 26) {
@@ -780,7 +821,7 @@
     });
 
     if (!compact) {
-      out += `<text x="12" y="${zoneTop + 13}" font-size="11" font-weight="600" fill="var(--ink)">${de ? "Stufen" : "Tiers"}<tspan font-weight="400" font-size="9.5" fill="var(--ink-subtle)"> · ${de ? "Fließtext" : "body text"}</tspan></text>`;
+      out += `<text x="12" y="${zoneTop + 13}" font-size="11" font-weight="600" fill="var(--ink)">${de ? "Bereich" : "Range"}<tspan font-weight="400" font-size="9.5" fill="var(--ink-subtle)"> · ${de ? "Fließtext" : "body text"}</tspan></text>`;
     }
 
     // Subtle axis ticks + vertical grid
@@ -791,8 +832,6 @@
     }
     out += `<text x="${xEnd}" y="${Hsvg - 1}" text-anchor="end" font-size="9.5" fill="var(--ink-subtle)">pt (UI)</text>`;
 
-    let minOk = 0, bandOk = 0;
-    const bandRows = rows.filter((r) => r.band).length;
     rows.forEach((r, i) => {
       const y0 = top + i * rowH;
       const by = y0 + barOff;
@@ -801,8 +840,6 @@
       const xB1 = r.band ? (r.band[1] ? X(pt(r.band[1])) : xEnd) : null;
       const minMet = cur >= pt(r.min) * 0.98;
       const bandMet = r.band ? cur >= pt(r.band[0]) * 0.98 : minMet;
-      if (minMet) minOk++;
-      if (r.band && bandMet) bandOk++;
       const status = bandMet ? "ok" : minMet ? "warn" : "fail";
       const statusText = bandMet
         ? (r.band ? (de ? "Komfort ✓" : "comfort ✓") : (de ? "erfüllt ✓" : "met ✓"))
@@ -818,9 +855,13 @@
       out += `<rect x="${padL}" y="${by}" width="${Math.max(0, xMin - padL)}" height="${barH}" fill="var(--fail-bg)" />`;
       out += `<rect x="${xMin}" y="${by}" width="${Math.max(0, xEnd - xMin)}" height="${barH}" fill="var(--ok)" opacity="0.24" />`;
       if (r.band) {
-        const bandOp = r.band[1] ? 0.5 : 0.8;
-        out += `<rect x="${xB0}" y="${by}" width="${Math.max(2, xEnd - xB0)}" height="${barH}" fill="var(--ok)" opacity="${bandOp}" />`;
-        if (r.band[1]) out += `<rect x="${xB0}" y="${by}" width="${Math.max(2, xB1 - xB0)}" height="${barH}" fill="none" stroke="var(--ok)" stroke-width="1.75" />`;
+        if (r.band[1]) {
+          // Bounded comfort range (ISO / ANSI): subtle tint + crisp outline so it never competes with the Optimal peak
+          out += `<rect x="${xB0}" y="${by}" width="${Math.max(2, xB1 - xB0)}" height="${barH}" fill="var(--ok)" fill-opacity="0.14" stroke="var(--ok)" stroke-width="1.5" />`;
+        } else {
+          // Open reserve threshold (Legge older eyes 18'): clean dashed marker instead of dark-green block
+          out += `<line x1="${xB0}" y1="${by - 2.5}" x2="${xB0}" y2="${by + barH + 2.5}" stroke="var(--ok)" stroke-width="1.5" stroke-dasharray="2 2" />`;
+        }
       }
       out += `<line x1="${xMin}" y1="${by - 2.5}" x2="${xMin}" y2="${by + barH + 2.5}" stroke="var(--ink-muted)" stroke-width="1.4" />`;
       out += `<circle cx="${xc}" cy="${by + barH / 2}" r="4.2" fill="var(--${status === "warn" ? "warn" : status})" stroke="var(--bg-surface)" stroke-width="1.5" />`;
@@ -851,7 +892,7 @@
     out += `<line x1="${xc}" y1="${zoneTop - 4}" x2="${xc}" y2="${top + rows.length * rowH - 4}" stroke="var(--signal)" stroke-width="2" />`;
     const curWord = state.mode !== "recommend" ? (de ? "Deine Größe" : "Your size")
       : state.profile === "compact" ? (de ? "Kompakt" : "Compact")
-      : state.profile === "reader" ? (de ? "Mit Reserve" : "With reserve") : (de ? "Empfehlung" : "Recommended");
+      : state.profile === "reader" ? (de ? "Viel-Leser" : "Heavy reader") : (de ? "Normal" : "Normal");
     const curLabel = fontSpread
       ? `${curWord}: ${fmt(fontSpread[0], 1)}–${fmt(fontSpread[1], 1)} pt (${tr("font_median_short")} ${fmt(cur, 1)})`
       : `${curWord}: ${fmt(cur, 1)} pt`;
@@ -873,37 +914,35 @@
     };
     bindEnsembleHover(svg, de);
 
-    // Single unified horizontal legend (one color = one meaning across tiers and standard rows)
+    // Simplified unified horizontal legend (one unmistakable Optimal peak)
     const leg = $("ensemble-legend");
     if (leg) {
       const item = (cls, label, tip) =>
         `<span class="lg-item" title="${tip}"><i class="sw ${cls}"></i><span>${label}</span></span>`;
       leg.innerHTML = de
-        ? item("sw-fail", "Zu klein", "Unter dem Mindestwert (Stufen: unter allen Normen)")
-          + item("sw-partial", "Teilweise", "Erste Mindestwerte erfüllt, noch nicht alle")
-          + item("sw-min", "Minimum / Lesbar", "Mindestwert erfüllt (Stufen: alle Normen)")
-          + item("sw-band", "Komfort / Empfohlen", "Im ISO-Komfortbereich ab 20′ H")
-          + item("sw-reserve", "Mit Reserve", "ISO & ANSI/HFES Komfort ab 22′ H (Legge: ältere Augen ab 18′ x)")
-          + item("sw-pref", "Zielbereich", "Von ISO/HFES bevorzugter enger Bereich")
+        ? item("sw-fail", "Zu klein", "Unter dem Mindestwert — bremst das Lesetempo")
+          + item("sw-partial", "Knapp", "Zwischen erstem Minimum und DIN 1450")
+          + item("sw-optimal", "Optimal", "13′ x bis 22′ H — 100 % Lesetempo, alle Normen, gute Übersicht")
+          + item("sw-legible", "Lesbar / Reserve", "Norm erfüllt; rechts vom Optimalbereich = Reserve für müde/ältere Augen")
+          + item("sw-pref", "Norm-Komfortband", "Von ISO / ANSI genannter Komfortbereich")
           + item("sw-cur", curWord, "Aktuell gewählte Schriftgröße")
-        : item("sw-fail", "Too small", "Below minimum (tiers: below every standard)")
-          + item("sw-partial", "Partial", "Some minimums met, not all yet")
-          + item("sw-min", "Minimum / Legible", "Minimum met (tiers: all standards)")
-          + item("sw-band", "Comfort / Rec.", "In ISO comfort range from 20′ H")
-          + item("sw-reserve", "With reserve", "ISO & ANSI/HFES comfort from 22′ H (Legge: older eyes from 18′ x)")
-          + item("sw-pref", "Target band", "Narrow preferred range highlighted by ISO/HFES")
+        : item("sw-fail", "Too small", "Below minimum — slows reading down")
+          + item("sw-partial", "Tight", "Between first minimum and DIN 1450")
+          + item("sw-optimal", "Optimal", "13′ x to 22′ H — 100% reading speed, all standards met, high density")
+          + item("sw-legible", "Legible / Reserve", "Minimum met; above Optimal = reserve for tired or older eyes")
+          + item("sw-pref", "Standard band", "Comfort range defined by ISO / ANSI")
           + item("sw-cur", curWord, "Currently selected font size");
     }
 
-    // Consensus summary
-    const allMin = Math.max(...rows.map((r) => pt(r.min)));
-    const allBand = Math.max(...rows.filter((r) => r.band).map((r) => pt(r.band[0])));
+    // Optimal-first summary
+    const pxPerPt = res.font_css_px / res.pt_ui;
+    const olderPt = pt(18.0);
     const upper = pt(120.0);
     const sum = $("ensemble-summary");
     if (sum) {
       sum.textContent = de
-        ? `Mindestwert bei ${minOk} von ${rows.length} Normen erfüllt, Komfortbereich bei ${bandOk} von ${bandRows}. Alle Mindestwerte ab ${fmt(allMin, 1)} pt, alle Komfortbereiche ab ${fmt(allBand, 1)} pt. Obergrenze laut Legge & Bigelow (ca. 2° x-Höhe): ~${fmt(upper, 0)} pt.`
-        : `Minimum met for ${minOk} of ${rows.length} standards, comfort range for ${bandOk} of ${bandRows}. All minimums from ${fmt(allMin, 1)} pt, all comfort ranges from ${fmt(allBand, 1)} pt. Upper limit per Legge & Bigelow (~2° x-height): ~${fmt(upper, 0)} pt.`;
+        ? `Optimaler Fließtext-Bereich: ${fmt(tAllMinNom, 1)}–${fmt(tOptHiNom, 1)} pt (${fmt(tAllMinNom * pxPerPt, 0)}–${fmt(tOptHiNom * pxPerPt, 0)} CSS px) — volles Lesetempo (Legge ≥ 12′), DIN 1450 (13′ x) und ISO-Komfort (20–22′ H) bei guter Übersicht. Darüber beginnt der Reserve-Bereich (ältere Augen ab 18′ x ≈ ${fmt(olderPt, 1)} pt); Obergrenze flüssiges Lesen: ~${fmt(upper, 0)} pt.`
+        : `Optimal body-text range: ${fmt(tAllMinNom, 1)}–${fmt(tOptHiNom, 1)} pt (${fmt(tAllMinNom * pxPerPt, 0)}–${fmt(tOptHiNom * pxPerPt, 0)} CSS px) — full reading speed (Legge ≥ 12′), DIN 1450 (13′ x), and ISO comfort (20–22′ H) with good density. Above that is reserve (older eyes from 18′ x ≈ ${fmt(olderPt, 1)} pt); fluent reading ceiling: ~${fmt(upper, 0)} pt.`;
     }
   }
 

@@ -6,7 +6,7 @@ await p.click('[data-mode="check"]'); await p.waitForTimeout(500);
 // Standard UI font proportions (Segoe UI: x=0.5, H=0.7)
 await p.evaluate(() => { for (const [id,v] of [['input-x-ratio','0.5'],['input-cap-ratio','0.7']]) { const e=document.getElementById(id); e.value=v; e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true})); } });
 const rank = { 'zu klein': 0, 'Minimum ✓': 1, 'Komfort ✓': 2, 'erfüllt ✓': 2 };
-const tierRank = (t) => [0, 1, 2, 3, 4][t];
+const tierRank = (t) => [0, 1, 2, 3][t];
 let prev = null, viol = [], n = 0;
 for (let v = 10.0; v <= 30.0001; v += 0.1) {
   const val = v.toFixed(1);
@@ -35,11 +35,10 @@ for (let v = 10.0; v <= 30.0001; v += 0.1) {
   if (R.join() !== want.join()) viol.push(`I1 ${val}pt chart=${R} cards=${want}`);
   // I3 strip red <=> all rows red
   if ((T === 0) !== R.every(r => r === 0)) viol.push(`I3 ${val}pt tier=${T} rows=${R}`);
-  // I6 strip >= legible <=> every row meets its minimum
+  // I6 strip >= Optimal <=> every row meets its minimum
   if ((T >= 2) !== R.every(r => r >= 1)) viol.push(`I6 ${val}pt tier=${T} rows=${R}`);
-  // I2 tier>=recommended => ISO comfort; tier>=reserve => ISO & HFES comfort
-  if (T >= 3 && !(R[1] === 2)) viol.push(`I2a ${val}pt tier=${T} rows=${R}`);
-  if (T >= 4 && !(R[1] === 2 && R[2] === 2)) viol.push(`I2b ${val}pt tier=${T} rows=${R}`);
+  // I2 tier>=reserve (22' H) => ISO & HFES comfort
+  if (T >= 3 && !(R[1] === 2 && R[2] === 2)) viol.push(`I2 ${val}pt tier=${T} rows=${R}`);
   if (prev) {
     R.forEach((r, i) => { if (r < prev.R[i]) viol.push(`I4 ${prev.val}->${val}pt row${i} ${prev.R[i]}->${r}`); });
     if (T < prev.T) viol.push(`I5 ${prev.val}->${val}pt tier ${prev.T}->${T}`);

@@ -39,18 +39,15 @@ ChartBand(n) == CardComfort(n)   \* FIX A: same rule as the cards, no upper clif
 Chart(n) == IF ChartBand(n) THEN "comfort"
             ELSE IF ChartMin(n) THEN "min" ELSE "below"
 
-(* ---------- The TIER strip ("Stufen") ---------------------------------- *)
-TMin   == Xge(130)                         \* max of all minima = DIN 13' x
-TRec   == TMin /\ Hge(200)                 \* ISO 9241-303 comfort entry 20' H
-TRes   == TRec /\ Hge(220)                 \* ISO / ANSI-HFES overlap 22' H
-TResEnd== Hle(300)                         \* strip comfort ceiling HFES 30' H
+(* ---------- The RANGE strip ("Bereich": Optimal-Peak model) ------------ *)
+TMin    == Xge(130)                        \* all minima met = DIN 13' x (Optimal lower edge)
+TOptHi  == TMin /\ Hge(220)                \* ISO / ANSI-HFES overlap 22' H (Optimal upper edge)
 TAnyMin == \E n \in Norms : ChartMin(n)
-Tier == IF TRes THEN "reserve"
-        ELSE IF TRec THEN "recommended"
-        ELSE IF TMin THEN "legible"
-        ELSE IF TAnyMin THEN "partial" ELSE "below"
-TierRank(t) == CASE t = "below" -> 0 [] t = "partial" -> 1 [] t = "legible" -> 1
-               [] t = "recommended" -> 2 [] t = "reserve" -> 3 [] t = "beyond" -> 3
+Tier == IF TOptHi THEN "reserve"
+        ELSE IF TMin THEN "optimal"
+        ELSE IF TAnyMin THEN "tight" ELSE "below"
+TierRank(t) == CASE t = "below" -> 0 [] t = "tight" -> 1
+               [] t = "optimal" -> 2 [] t = "reserve" -> 3
 
 (* ---------- State machine ---------------------------------------------- *)
 Init == s \in Lo..Hi
@@ -62,17 +59,16 @@ Spec == Init /\ [][Next]_s
 \* I1: chart dot and audit card agree on "in the comfort range".
 ChartCardAgree == \A n \in Norms : (Chart(n) = "comfort") <=> CardComfort(n)
 
-\* I2: tier >= recommended => ISO comfort; tier >= reserve => ISO and HFES comfort.
-TierImpliesComfort == /\ (TierRank(Tier) >= 2 => Chart("ISO") = "comfort")
-                      /\ (TierRank(Tier) >= 3 => (Chart("ISO") = "comfort" /\ Chart("HFES") = "comfort"))
+\* I2: reserve zone (>= 22' H) implies both ISO and HFES comfort are met.
+TierImpliesComfort == TierRank(Tier) >= 3 => (Chart("ISO") = "comfort" /\ Chart("HFES") = "comfort")
 
 \* I3: the strip is red exactly when every row is red (otherwise the strip
 \*     says "zu klein" while some standards say "ok").
 StripRedMeansAllRed == (Tier = "below") <=> (\A n \in Norms : Chart(n) = "below")
 
-\* I6: the strip says "legible" (or better) exactly when every row meets
-\*     its own minimum.
-LegibleMeansAllMin == (TierRank(Tier) >= 1 /\ Tier # "partial") <=> (\A n \in Norms : ChartMin(n))
+\* I6: the strip says "Optimal" (or "groß / Reserve") exactly when every row
+\*     meets its own minimum.
+LegibleMeansAllMin == (TierRank(Tier) >= 2) <=> (\A n \in Norms : ChartMin(n))
 
 \* I4 (action property): making the text larger never makes a row worse.
 RowMonotone == [][ s' > s => \A n \in Norms : Rank(Chart(n)') >= Rank(Chart(n)) ]_s

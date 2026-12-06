@@ -537,6 +537,31 @@ input[type="range"]::-webkit-slider-thumb:hover {
   font-variant-numeric: tabular-nums;
 }
 
+.optimal-range-line {
+  margin: 6px 0 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.optimal-range-line .opt-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+  flex-shrink: 0;
+}
+
+.optimal-range-line strong {
+  color: var(--ok);
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
 /* --- Unified Compact Horizontal Legend --- */
 .ensemble-legend {
   display: flex;
@@ -570,10 +595,9 @@ input[type="range"]::-webkit-slider-thumb:hover {
 
 .ensemble-legend .sw-fail { background: var(--fail-bg); outline: 1px solid var(--border); }
 .ensemble-legend .sw-partial { background: color-mix(in srgb, var(--warn) 50%, transparent); }
-.ensemble-legend .sw-min { background: color-mix(in srgb, var(--ok) 24%, transparent); outline: 1px solid var(--border); }
-.ensemble-legend .sw-band { background: color-mix(in srgb, var(--ok) 50%, transparent); }
-.ensemble-legend .sw-reserve { background: color-mix(in srgb, var(--ok) 80%, transparent); }
-.ensemble-legend .sw-pref { background: transparent; outline: 1.75px solid var(--ok); outline-offset: -1.75px; }
+.ensemble-legend .sw-optimal { background: color-mix(in srgb, var(--ok) 85%, transparent); }
+.ensemble-legend .sw-legible { background: color-mix(in srgb, var(--ok) 24%, transparent); outline: 1px solid var(--border); }
+.ensemble-legend .sw-pref { background: color-mix(in srgb, var(--ok) 14%, transparent); outline: 1.5px solid var(--ok); outline-offset: -1.5px; }
 .ensemble-legend .sw-cur { width: 3px; height: 12px; background: var(--signal); border-radius: 1px; }
 
 .ensemble-summary {
