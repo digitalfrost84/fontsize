@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Schriftgrößenrechner · DIN 1450 &amp; ISO 9241-303</title>
-  <meta name="description" content="Ergonomischer Schriftgrößenrechner nach DIN 1450, ISO 9241-303, ANSI/HFES 100 und Legge &amp; Bigelow — mit 1:1-Vorschau, Sehwinkel-Geometrie und Normenvergleich." />
+  <meta name="description" content="Ergonomischer Schriftgrößenrechner nach DIN 1450, ISO 9241-303, ANSI/HFES 100 und Legge &amp; Bigelow — mit maßhaltiger 1:1-Leseprobe und Normen-Skala." />
   <meta property="og:title" content="Schriftgrößenrechner · DIN 1450 &amp; ISO 9241-303" />
   <meta property="og:description" content="Optimale Schriftgrößen für Monitor, Sitzabstand und Schriftart berechnen oder bestehende Größen gegen DIN 1450, ISO 9241-303 und ANSI/HFES 100 prüfen." />
   <meta property="og:type" content="website" />
@@ -24,17 +24,15 @@
     <!-- Top Bar -->
     <header class="topbar">
       <div class="brand">
-        <div>
-          <h1 id="t-app-title">Schriftgrößenrechner</h1>
-          <p id="t-app-subtitle" class="subtitle">Optimale Schriftgrößen für dein Setup · DIN 1450, ISO 9241-303, ANSI/HFES 100</p>
-        </div>
+        <h1 id="t-app-title">Schriftgrößenrechner</h1>
+        <span class="brand-sep" aria-hidden="true">·</span>
+        <span class="subtitle">DIN 1450 · ISO 9241-303 · ANSI/HFES 100 · Legge &amp; Bigelow</span>
       </div>
 
       <div class="topbar-controls">
         <div class="segmented" role="tablist" aria-label="Mode">
-          <button type="button" class="seg-btn active" data-mode="recommend" id="t-mode-recommend">Empfehlung</button>
-          <button type="button" class="seg-btn" data-mode="check" id="t-mode-check">Größe prüfen</button>
-          <button type="button" class="seg-btn" data-mode="compare" id="t-mode-compare">Alle Normen</button>
+          <button type="button" class="seg-btn active" data-mode="recommend" id="t-mode-cockpit">Rechner</button>
+          <button type="button" class="seg-btn" data-mode="compare" id="t-mode-sources">Normen &amp; Quellen</button>
         </div>
 
         <div class="segmented theme-switch" role="group" aria-label="Theme">
@@ -66,32 +64,31 @@
       </div>
     </header>
 
-    <!-- Main Two-Column Layout -->
+    <!-- Main Two-Column Instrument -->
     <main class="workspace">
-      <!-- Setup Panel -->
+      <!-- Left Input Panel (Controls Only) -->
       <aside class="control-panel">
-        <!-- Step 1: Monitor -->
+        <!-- Monitor -->
         <section class="panel-group">
           <div class="group-header">
-            <span class="group-index">01</span>
             <h2 id="t-step-monitor">Mein Monitor</h2>
             <span class="header-readout" id="live-ppi-badge">91,8 PPI</span>
           </div>
 
           <div class="field">
-            <div class="slider-head">
-              <label for="input-diagonal" id="t-label-diagonal">Diagonale</label>
+            <label for="input-diagonal" class="field-label" id="t-label-diagonal">Diagonale</label>
+            <div class="diag-inline-row">
+              <div class="chip-row" id="diag-chips">
+                <button type="button" class="chip" data-diag="14">14″</button>
+                <button type="button" class="chip" data-diag="24">24″</button>
+                <button type="button" class="chip" data-diag="27">27″</button>
+                <button type="button" class="chip active" data-diag="32">32″</button>
+                <button type="button" class="chip" data-diag="34">34″</button>
+              </div>
               <div class="num-unit">
                 <input type="number" id="input-diagonal" value="32" min="4" max="100" step="0.5" />
                 <span>″</span>
               </div>
-            </div>
-            <div class="chip-row" id="diag-chips">
-              <button type="button" class="chip" data-diag="14">14″</button>
-              <button type="button" class="chip" data-diag="24">24″</button>
-              <button type="button" class="chip" data-diag="27">27″</button>
-              <button type="button" class="chip active" data-diag="32">32″</button>
-              <button type="button" class="chip" data-diag="34">34″</button>
             </div>
           </div>
 
@@ -123,22 +120,19 @@
           </div>
         </section>
 
-        <!-- Step 2: Viewing Distance -->
+        <!-- Viewing Distance -->
         <section class="panel-group">
           <div class="group-header">
-            <span class="group-index">02</span>
             <h2 id="t-step-distance">Sitzabstand</h2>
+            <label for="input-distance" class="sr-only" id="t-label-distance">Abstand Auge ↔ Bildschirm</label>
+            <div class="num-unit group-num-right">
+              <input type="number" id="input-distance" value="70" min="15" max="1000" step="1" />
+              <span>cm</span>
+            </div>
           </div>
 
           <div class="slider-field">
-            <div class="slider-head">
-              <label for="input-distance" id="t-label-distance">Abstand Auge ↔ Bildschirm</label>
-              <div class="num-unit">
-                <input type="number" id="input-distance" value="70" min="15" max="1000" step="1" />
-                <span>cm</span>
-              </div>
-            </div>
-            <input type="range" id="range-distance" min="30" max="150" step="1" value="70" />
+            <input type="range" id="range-distance" min="30" max="150" step="1" value="70" aria-labelledby="t-label-distance" />
             <div class="ticks ticks-positioned">
               <span style="left: 0%">30</span>
               <span style="left: 16.7%">50</span>
@@ -149,18 +143,30 @@
           </div>
         </section>
 
-        <!-- Step 3: Typeface -->
+        <!-- Typeface -->
         <section class="panel-group">
           <div class="group-header">
-            <span class="group-index">03</span>
             <h2 id="t-step-font">Schriftart</h2>
             <span class="header-readout" id="live-font-ratio">x 0,50 · H 0,70</span>
           </div>
 
           <div class="font-row">
-            <select id="input-font"></select>
+            <select id="input-font" aria-labelledby="t-step-font"></select>
             <button type="button" class="btn-outline" id="btn-pick-font">TTF/OTF…</button>
             <input type="file" id="input-font-file" accept=".ttf,.otf,.ttc" class="hidden" />
+          </div>
+        </section>
+
+        <!-- Reading Profile (Input Preference) -->
+        <section class="panel-group">
+          <div class="group-header">
+            <h2 id="t-step-profile">Leseprofil</h2>
+          </div>
+
+          <div class="segmented segmented-full profile-switch" role="group" aria-labelledby="t-step-profile">
+            <button type="button" class="seg-btn" data-profile="compact" id="t-profile-compact">Kompakt</button>
+            <button type="button" class="seg-btn active" data-profile="normal" id="t-profile-normal">Normal</button>
+            <button type="button" class="seg-btn" data-profile="reader" id="t-profile-reader">Viel-Leser</button>
           </div>
         </section>
 
@@ -209,104 +215,99 @@
             </label>
           </div>
         </details>
+
+        <footer class="sidebar-footer">
+          <span id="t-footer-local">Berechnung &amp; TTF/OTF-Analyse laufen vollständig lokal im Browser.</span>
+          <a class="ext-link footer-link" href="https://github.com/digitalfrost84/fontsize" target="_blank" rel="noopener noreferrer">GitHub · digitalfrost84/fontsize</a>
+        </footer>
       </aside>
 
-      <!-- Readout & Visualizations -->
+      <!-- Right Readout & Scale Area -->
       <section class="readout-area">
-        <!-- Mode 1: Recommend -->
-        <div id="view-recommend">
-          <div class="answer-header">
-            <div>
-              <h2 id="t-rec-heading">Empfohlene Schriftgrößen für dein Setup</h2>
-              <p class="answer-summary" id="setup-summary">—</p>
-              <p class="optimal-range-line" id="optimal-range-line">—</p>
-            </div>
-            <div class="profile-box">
-              <div class="segmented profile-switch" role="group" aria-label="Profile">
-                <button type="button" class="seg-btn" data-profile="compact" id="t-profile-compact">Kompakt</button>
-                <button type="button" class="seg-btn active" data-profile="normal" id="t-profile-normal">Normal</button>
-                <button type="button" class="seg-btn" data-profile="reader" id="t-profile-reader">Viel-Leser</button>
+        <!-- Main Instrument View -->
+        <div id="view-cockpit" class="cockpit-stack">
+          <!-- Row 1: Pure Readouts (3 Typographic Roles + 4 Application Values) -->
+          <section class="cockpit-top" aria-labelledby="t-rec-heading">
+            <h2 class="sr-only" id="t-rec-heading">Empfohlene Schriftgrößen für dein Setup</h2>
+
+            <div class="role-cards" id="role-cards">
+              <div class="role-card">
+                <div class="role-card-head">
+                  <span class="role-tag" id="t-card-consult-title">Kleintext &amp; UI</span>
+                  <span class="role-desc" id="t-card-consult-desc">Menüs, Fußnoten, Labels</span>
+                </div>
+                <div class="role-card-main">
+                  <strong class="role-pt" id="rec-consult-pt">—</strong>
+                  <span class="role-px" id="rec-consult-px">—</span>
+                </div>
+                <span class="role-sub" id="rec-consult-sub">—</span>
               </div>
-              <span class="profile-hint" id="profile-hint"></span>
-            </div>
-          </div>
 
-          <div class="role-cards" id="role-cards">
-            <button type="button" class="role-card" data-role="consult">
-              <span class="role-tag" id="t-card-consult-title">Kleintext &amp; UI</span>
-              <strong class="role-pt" id="rec-consult-pt">—</strong>
-              <span class="role-px" id="rec-consult-px">—</span>
-              <span class="role-tiers" id="rec-consult-tiers">—</span>
-              <span class="role-desc" id="t-card-consult-desc">Menüs, Fußnoten, Labels</span>
-            </button>
+              <div class="role-card role-card-primary">
+                <div class="role-card-head">
+                  <span class="role-tag" id="t-card-body-title">Fließtext &amp; Lesen</span>
+                  <span class="role-desc" id="t-card-body-desc">Dokumente, Code, Artikel</span>
+                </div>
+                <div class="role-card-main">
+                  <strong class="role-pt" id="rec-body-pt">—</strong>
+                  <span class="role-px" id="rec-body-px">—</span>
+                </div>
+                <span class="role-sub" id="rec-body-sub">—</span>
+              </div>
 
-            <button type="button" class="role-card active" data-role="body">
-              <span class="role-tag" id="t-card-body-title">Fließtext &amp; Lesen</span>
-              <strong class="role-pt" id="rec-body-pt">—</strong>
-              <span class="role-px" id="rec-body-px">—</span>
-              <span class="role-tiers" id="rec-body-tiers">—</span>
-              <span class="role-desc" id="t-card-body-desc">Dokumente, Code, Artikel</span>
-            </button>
-
-            <button type="button" class="role-card" data-role="display">
-              <span class="role-tag" id="t-card-display-title">Überschriften</span>
-              <strong class="role-pt" id="rec-display-pt">—</strong>
-              <span class="role-px" id="rec-display-px">—</span>
-              <span class="role-tiers" id="rec-display-tiers">—</span>
-              <span class="role-desc" id="t-card-display-desc">Titel &amp; Hervorhebungen</span>
-            </button>
-          </div>
-
-          <div class="explainer-row">
-            <p class="explainer-line" id="t-rec-explainer">
-              Konkrete Startwerte für dein Setup (Monitor &amp; Skalierung sind bereits eingerechnet):
-            </p>
-            <button type="button" class="link-btn" id="btn-jump-guide">Warum diese Werte? Normen &amp; Quellen →</button>
-          </div>
-
-          <div class="app-settings-strip" id="app-settings-strip">
-            <div class="app-setting">
-              <span class="app-setting-k" id="t-app-guide-browser">Browser</span>
-              <strong class="app-setting-v" id="set-browser-val">—</strong>
-              <span class="app-setting-s" id="t-app-guide-browser-sub">Basis 16 px · Min. 10–12 px</span>
-            </div>
-            <div class="app-setting">
-              <span class="app-setting-k" id="t-app-guide-os">Windows / OS</span>
-              <strong class="app-setting-v" id="set-os-val">—</strong>
-              <span class="app-setting-s" id="set-os-sub">—</span>
-            </div>
-            <div class="app-setting">
-              <span class="app-setting-k" id="t-app-guide-term">Terminal &amp; PyCharm</span>
-              <strong class="app-setting-v" id="set-term-val">—</strong>
-              <span class="app-setting-s" id="set-term-sub">—</span>
-            </div>
-            <div class="app-setting">
-              <span class="app-setting-k" id="t-app-guide-vscode">VS Code &amp; CSS</span>
-              <strong class="app-setting-v" id="set-vscode-val">—</strong>
-              <span class="app-setting-s" id="t-app-guide-vscode-sub">editor.fontSize / body</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Mode 2: Check Existing Size (Front-and-center controls + live verdict) -->
-        <div id="view-check-banner" class="hidden">
-          <div class="check-hero">
-            <div class="check-hero-head">
-              <div>
-                <h2 id="t-check-heading">Deine Schriftgröße prüfen</h2>
-                <p class="answer-summary" id="check-setup-summary">—</p>
+              <div class="role-card">
+                <div class="role-card-head">
+                  <span class="role-tag" id="t-card-display-title">Überschriften</span>
+                  <span class="role-desc" id="t-card-display-desc">Titel &amp; Hervorhebungen</span>
+                </div>
+                <div class="role-card-main">
+                  <strong class="role-pt" id="rec-display-pt">—</strong>
+                  <span class="role-px" id="rec-display-px">—</span>
+                </div>
+                <span class="role-sub" id="rec-display-sub">—</span>
               </div>
             </div>
 
-            <div class="check-controls">
-              <label class="field check-size-field">
-                <span class="field-label" id="t-label-value">Größe</span>
-                <input type="number" id="input-check-value" value="11" min="0.5" max="400" step="0.5" />
-              </label>
+            <div class="app-settings-strip" id="app-settings-strip">
+              <div class="app-setting">
+                <span class="app-setting-k" id="t-app-guide-browser">Browser</span>
+                <strong class="app-setting-v" id="set-browser-val">—</strong>
+                <span class="app-setting-s" id="t-app-guide-browser-sub">Basis 16 px · Min. 10–12 px</span>
+              </div>
+              <div class="app-setting">
+                <span class="app-setting-k" id="t-app-guide-os">Windows / OS</span>
+                <strong class="app-setting-v" id="set-os-val">—</strong>
+                <span class="app-setting-s" id="set-os-sub">—</span>
+              </div>
+              <div class="app-setting">
+                <span class="app-setting-k" id="t-app-guide-term">Terminal &amp; PyCharm</span>
+                <strong class="app-setting-v" id="set-term-val">—</strong>
+                <span class="app-setting-s" id="set-term-sub">—</span>
+              </div>
+              <div class="app-setting">
+                <span class="app-setting-k" id="t-app-guide-vscode">VS Code &amp; CSS</span>
+                <strong class="app-setting-v" id="set-vscode-val">—</strong>
+                <span class="app-setting-s" id="set-vscode-sub">editor.fontSize / body</span>
+              </div>
+            </div>
+          </section>
 
-              <label class="field check-unit-field">
-                <span class="field-label" id="t-label-unit">Einheit</span>
-                <select id="input-check-unit">
+          <div class="warnings-box hidden" id="warnings-box"></div>
+
+          <!-- Row 2: Standards Tuning Scale + Inline Size Test -->
+          <article class="viz-card spectrum-card" id="spectrum-card">
+            <div class="viz-header spectrum-header">
+              <div class="spectrum-title-wrap">
+                <h3 id="t-spectrum-heading">Normen-Skala · Fließtext (UI pt)</h3>
+                <span class="viz-meta" id="klv-meta"></span>
+              </div>
+
+              <div class="inline-check-bar" id="inline-check-bar">
+                <button type="button" class="check-pill-btn" data-mode="check" id="btn-toggle-check">
+                  <span id="t-check-inline-label">Größe testen</span>
+                </button>
+                <input type="number" id="input-check-value" value="11" min="0.5" max="400" step="0.5" aria-labelledby="t-check-inline-label" />
+                <select id="input-check-unit" aria-label="Unit">
                   <option value="ui_pt" id="t-unit-ui-pt">pt (Windows / Word / IDE)</option>
                   <option value="css_px" id="t-unit-css-px">px (Web / CSS)</option>
                   <option value="phys_pt" id="t-unit-phys-pt">pt (Print / physisch)</option>
@@ -314,87 +315,57 @@
                   <option value="x_mm" id="t-unit-x-mm">mm (Mittellänge x)</option>
                   <option value="cap_mm" id="t-unit-cap-mm">mm (Versalhöhe H)</option>
                 </select>
-              </label>
-
-              <label class="field check-font-field">
-                <span class="field-label" id="t-check-font-label">Schriftart</span>
-                <select id="input-check-font"></select>
-              </label>
-            </div>
-
-            <div class="check-slider-row">
-              <input type="range" id="range-check-value" min="6" max="32" step="0.5" value="11" aria-label="Font size slider" />
-              <div class="chip-row check-presets" id="check-size-chips"></div>
-            </div>
-          </div>
-
-          <div class="verdict-card" id="verdict-card">
-            <div class="verdict-main">
-              <strong class="verdict-text" id="verdict-text">—</strong>
-              <span class="verdict-rec" id="verdict-rec">—</span>
-            </div>
-            <div class="verdict-metrics">
-              <div><span id="t-metric-x-angle">Sehwinkel x</span><strong id="chk-x-angle">—</strong></div>
-              <div><span id="t-metric-cap-angle">Sehwinkel H</span><strong id="chk-cap-angle">—</strong></div>
-              <div><span id="t-metric-x-mm">Mittellänge</span><strong id="chk-x-mm">—</strong></div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Shared Visualizations (Recommend & Check) -->
-        <div id="view-visuals">
-          <div class="warnings-box hidden" id="warnings-box"></div>
-
-          <!-- Visual 1: 1:1 Type Preview -->
-          <article class="viz-card">
-            <div class="viz-header">
-              <h3 id="t-viz-preview">1:1-Vorschau auf deinem Monitor</h3>
-              <span class="viz-meta" id="preview-active-label">—</span>
-            </div>
-            <div class="specimen-stage">
-              <div class="specimen-canvas">
-                <div class="specimen-text-wrap" id="specimen-text-wrap">
-                  <span class="guide guide-cap"><em>H</em></span>
-                  <span class="guide guide-x"><em>x</em></span>
-                  <span class="guide guide-base"><em>0</em></span>
-                  <div class="specimen-text" id="specimen-text">Hamburgefonstiv 0123</div>
-                </div>
-                <p class="specimen-paragraph" id="specimen-paragraph">
-                  Gute Typografie ist so unauffällig wie möglich — sie macht Text mühelos lesbar.
-                </p>
+                <span class="inline-verdict hidden" id="inline-verdict"></span>
+                <button type="button" class="check-reset-btn hidden" id="btn-reset-check">↺ Empfehlung</button>
               </div>
-              <div class="specimen-dims" id="specimen-dims"></div>
             </div>
+
+            <div class="svg-wrap spectrum-svg-wrap">
+              <svg id="svg-spectrum" viewBox="0 0 760 190" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Standards spectrum"></svg>
+            </div>
+
+            <details class="audit-drawer" id="audit-drawer">
+              <summary class="audit-drawer-summary">
+                <span id="t-audit-drawer-short">9 Einzelkriterien</span>
+                <span class="audit-pass-count" id="audit-pass-count"></span>
+              </summary>
+              <div class="audit-drawer-body">
+                <p class="ensemble-summary" id="ensemble-summary"></p>
+                <div class="audit-grid" id="audit-grid"></div>
+              </div>
+            </details>
           </article>
 
-          <!-- Visual 2: Eye <-> Display Optical Geometry -->
-          <article class="viz-card">
+          <!-- Row 3: Full-Width Honest 1:1 Specimen (Exact SVG Gauge + Live Hierarchy) -->
+          <article class="viz-card preview-card" id="preview-card">
             <div class="viz-header">
-              <h3 id="t-viz-geometry">Geometrie · Auge ↔ Display</h3>
-              <span class="viz-meta" id="geom-scale-note"></span>
+              <h3 id="t-specimen-heading">1:1-Leseprobe &amp; Maßlinien</h3>
+              <span class="viz-meta" id="specimen-honesty-meta">—</span>
             </div>
-            <div class="svg-wrap">
-              <svg id="svg-geometry" viewBox="0 0 760 190" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Viewing angle geometry"></svg>
-            </div>
-          </article>
 
-          <!-- Visual 3: Standards Ensemble & Audit -->
-          <article class="viz-card">
-            <div class="viz-header">
-              <h3 id="t-viz-spectrum">Was sagen die Normen? Fließtext im Vergleich (in pt)</h3>
-              <span class="viz-meta" id="klv-meta"></span>
+            <div class="specimen-split">
+              <div class="specimen-gauge-col">
+                <div class="specimen-svg-box">
+                  <svg id="svg-specimen" viewBox="0 0 360 92" preserveAspectRatio="xMinYMid meet" role="img" aria-label="Exact typographic metrics"></svg>
+                </div>
+                <div class="specimen-dims" id="specimen-dims"></div>
+              </div>
+
+              <div class="specimen-hierarchy-col" id="specimen-hierarchy">
+                <div class="spec-sample-head" id="spec-sample-head">Typografie im richtigen Sehwinkel</div>
+                <p class="spec-sample-body" id="spec-sample-body">
+                  Gute Typografie ist unaufdringlich — sie tritt hinter den Inhalt zurück und lässt das Auge auch über lange Strecken ermüdungsfrei lesen.
+                </p>
+                <div class="spec-sample-ui" id="spec-sample-ui">
+                  Datei · Bearbeiten · Ansicht · Zeile 42, Spalte 8 · UTF-8 · 100 %
+                </div>
+              </div>
             </div>
-            <div class="svg-wrap">
-              <svg id="svg-spectrum" viewBox="0 0 760 112" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Standards spectrum"></svg>
-            </div>
-            <div class="ensemble-legend" id="ensemble-legend"></div>
-            <p class="ensemble-summary" id="ensemble-summary"></p>
-            <div class="audit-grid" id="audit-grid"></div>
           </article>
         </div>
 
-        <!-- Mode 3: All Standards Table & Background Guide -->
-        <div id="view-compare" class="hidden">
+        <!-- Secondary View: All Standards Table, Optical Geometry & Background Guide -->
+        <div id="view-compare" class="hidden compare-stack">
           <article class="viz-card">
             <div class="viz-header">
               <h3 id="t-viz-compare">Alle Standards im direkten Vergleich</h3>
@@ -420,19 +391,31 @@
             </div>
           </article>
 
-          <!-- Standards Background & Sources -->
+          <!-- Standards Background, Optical Geometry & Sources -->
           <article class="viz-card" id="standards-guide">
             <div class="viz-header">
               <h3 id="t-guide-title">Hintergrund: Idee, Gemeinsamkeiten &amp; Unterschiede der Normen</h3>
               <span class="viz-meta">α = 2 · arctan(h / (2 · D))</span>
             </div>
 
-            <div class="guide-core">
-              <strong id="t-guide-core-title">Der gemeinsame Gedanke: Sehwinkel statt Punkt</strong>
-              <p id="t-guide-core-body"></p>
-              <a class="ext-link" href="https://www.imarc.com/blog/best-font-size-for-any-device" target="_blank" rel="noopener noreferrer" id="t-guide-blog-link">
-                Praxis-Erklärung: Visual Arc, Arkustangens &amp; x-Höhe (imarc.com)
-              </a>
+            <div class="guide-core-grid">
+              <div class="guide-core">
+                <strong id="t-guide-core-title">Der gemeinsame Gedanke: Sehwinkel statt Punkt</strong>
+                <p id="t-guide-core-body"></p>
+                <a class="ext-link" href="https://www.imarc.com/blog/best-font-size-for-any-device" target="_blank" rel="noopener noreferrer" id="t-guide-blog-link">
+                  Praxis-Erklärung: Visual Arc, Arkustangens &amp; x-Höhe (imarc.com)
+                </a>
+              </div>
+
+              <div class="guide-geometry-box">
+                <div class="guide-geometry-head">
+                  <strong id="t-viz-geometry">Geometrie · Auge ↔ Display</strong>
+                  <span class="viz-meta" id="geom-scale-note"></span>
+                </div>
+                <div class="svg-wrap">
+                  <svg id="svg-geometry" viewBox="0 0 460 150" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Viewing angle geometry"></svg>
+                </div>
+              </div>
             </div>
 
             <div class="guide-grid">
@@ -504,11 +487,6 @@
             </div>
           </article>
         </div>
-
-        <footer class="app-footer">
-          <span id="t-footer-local">Berechnung &amp; TTF/OTF-Analyse laufen vollständig lokal im Browser.</span>
-          <a class="ext-link footer-link" href="https://github.com/digitalfrost84/fontsize" target="_blank" rel="noopener noreferrer">GitHub · digitalfrost84/fontsize</a>
-        </footer>
       </section>
     </main>
   </div>

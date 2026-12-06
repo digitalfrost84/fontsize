@@ -388,8 +388,8 @@ def launch(lang: str = "de", web: bool = False, port: int = 0) -> None:
         title="Schriftgrößenrechner — DIN 1450 / ISO 9241-303",
         url=index_path.as_uri(),
         js_api=api,
-        width=1260,
-        height=860,
+        width=1380,
+        height=880,
         min_size=(960, 680),
         background_color=bg_color,
     )

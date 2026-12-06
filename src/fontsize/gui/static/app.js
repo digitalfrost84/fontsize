@@ -1,21 +1,23 @@
-/* Font Size Calculator — UI Controller */
+/* Font Size Calculator — Restrained Instrument Controller */
 
 (() => {
   const state = {
     lang: "de",
     themePref: localStorage.getItem("fontsize-theme") || "auto", // auto | light | dark
-    mode: "recommend", // recommend | check | compare
-    profile: localStorage.getItem("fontsize-profile") || "normal", // normal | reader
-    activeRole: "body", // consult | body | display
-    // Step 1: Monitor
+    mode: "recommend", // recommend (main instrument) | compare (standards & sources)
+    customCheckActive: false,
+    dragPointerId: null,
+    dragAxisLock: null,
+    profile: localStorage.getItem("fontsize-profile") || "normal", // compact | normal | reader
+    // Monitor
     diagonal_in: 32,
     res_preset: "qhd",
     width_px: 2560,
     height_px: 1440,
     scale_factor: 1.0,
-    // Step 2: Distance
+    // Distance
     distance_cm: 70,
-    // Step 3: Font
+    // Font
     font_id: "typical",
     font_name: "Gängige Schriften (Mitte)",
     css_family: "'Inter', Arial, system-ui, sans-serif",
@@ -25,7 +27,7 @@
     visus: 0.7,
     lighting: "good",
     apply_klv_to_all: false,
-    // Check mode
+    // Custom size check
     check_value: 11,
     check_unit: "ui_pt",
     // Bootstrap & cached results
@@ -93,13 +95,12 @@
 
     const textMap = {
       "t-app-title": "app_title",
-      "t-app-subtitle": "app_subtitle",
-      "t-mode-recommend": "mode_recommend",
-      "t-mode-check": "mode_check",
-      "t-mode-compare": "mode_compare",
+      "t-mode-cockpit": "mode_cockpit",
+      "t-mode-sources": "mode_sources",
       "t-step-monitor": "step_monitor",
       "t-step-distance": "step_distance",
       "t-step-font": "step_font",
+      "t-step-profile": "step_profile",
       "t-step-advanced": "step_advanced",
       "t-label-diagonal": "label_diagonal",
       "t-label-resolution": "label_resolution",
@@ -110,9 +111,6 @@
       "t-label-x-ratio": "label_x_ratio",
       "t-label-cap-ratio": "label_cap_ratio",
       "t-label-klv-all": "label_klv_all",
-      "t-label-value": "label_value",
-      "t-label-unit": "label_unit",
-      "t-check-font-label": "label_font",
       "t-visus-normal": "visus_normal",
       "t-visus-din": "visus_din",
       "t-visus-senior": "visus_senior",
@@ -127,7 +125,6 @@
       "t-unit-x-mm": "unit_x_mm",
       "t-unit-cap-mm": "unit_cap_mm",
       "t-rec-heading": "rec_heading",
-      "t-rec-explainer": "rec_explainer",
       "t-app-guide-browser": "app_guide_browser",
       "t-app-guide-browser-sub": "app_guide_browser_sub",
       "t-app-guide-os": "app_guide_os",
@@ -143,17 +140,15 @@
       "t-profile-reader": "profile_reader",
       "t-card-display-title": "card_display_title",
       "t-card-display-desc": "card_display_desc",
-      "t-check-heading": "check_heading",
-      "t-metric-x-angle": "metric_x_angle",
-      "t-metric-cap-angle": "metric_cap_angle",
-      "t-metric-x-mm": "metric_x_mm",
-      "t-viz-preview": "viz_preview",
+      "t-spectrum-heading": "spectrum_heading",
+      "t-check-inline-label": "check_inline_label",
+      "btn-reset-check": "check_inline_reset",
+      "t-audit-drawer-short": "audit_drawer_short",
+      "t-specimen-heading": "specimen_heading",
       "t-viz-geometry": "viz_geometry",
-      "t-viz-spectrum": "viz_spectrum",
       "t-viz-compare": "viz_compare",
       "th-standard": "cli_standard",
       "th-ref": "cli_ref",
-      "btn-jump-guide": "guide_jump",
       "t-guide-title": "guide_title",
       "t-guide-core-title": "guide_core_title",
       "t-guide-core-body": "guide_core_body",
@@ -189,13 +184,14 @@
     });
 
     $("btn-pick-font").textContent = tr("label_inspect_font");
-    $("specimen-paragraph").textContent = tr("specimen_sentence");
     $("btn-theme-auto").textContent = tr("theme_auto");
     $("btn-theme-auto").title = tr("theme_auto_title");
     $("btn-theme-light").title = tr("theme_light_title");
     $("btn-theme-dark").title = tr("theme_dark_title");
+    $("t-profile-compact").title = tr("profile_compact_hint");
+    $("t-profile-normal").title = tr("profile_normal_hint");
+    $("t-profile-reader").title = tr("profile_reader_hint");
     updateFontBadge();
-    renderCheckPresets();
   }
 
   function populateResolutions() {
@@ -215,18 +211,16 @@
   }
 
   function populateFonts() {
-    ["input-font", "input-check-font"].forEach((id) => {
-      const sel = $(id);
-      if (!sel) return;
-      sel.innerHTML = "";
-      state.fonts.forEach((f) => {
-        const opt = document.createElement("option");
-        opt.value = f.id;
-        opt.textContent = fontDisplayName(f);
-        sel.appendChild(opt);
-      });
-      sel.value = state.font_id;
+    const sel = $("input-font");
+    if (!sel) return;
+    sel.innerHTML = "";
+    state.fonts.forEach((f) => {
+      const opt = document.createElement("option");
+      opt.value = f.id;
+      opt.textContent = fontDisplayName(f);
+      sel.appendChild(opt);
     });
+    sel.value = state.font_id;
     const cur = state.fonts.find((x) => x.id === state.font_id);
     if (cur) state.font_name = fontDisplayName(cur);
   }
@@ -240,7 +234,6 @@
     state.x_ratio = f.x_ratio;
     state.cap_ratio = f.cap_ratio;
     $("input-font").value = f.id;
-    if ($("input-check-font")) $("input-check-font").value = f.id;
     $("input-x-ratio").value = f.x_ratio.toFixed(3);
     $("input-cap-ratio").value = f.cap_ratio.toFixed(3);
     updateFontBadge();
@@ -268,60 +261,36 @@
     $("live-font-ratio").textContent = `x ${fmt(state.x_ratio, 2)} · H ${fmt(state.cap_ratio, 2)}`;
   }
 
-  // --- Check mode slider & quick preset chips (unit-aware) ---
-  const CHECK_UNIT_CONFIG = {
-    ui_pt: { min: 6, max: 32, step: 0.5, unit: "pt", chips: [9, 10, 11, 12, 14, 16, 18, 20] },
-    phys_pt: { min: 6, max: 32, step: 0.5, unit: "pt", chips: [9, 10, 11, 12, 14, 16, 18, 20] },
-    css_px: { min: 8, max: 44, step: 1, unit: "px", chips: [12, 14, 16, 18, 20, 22, 24, 28] },
-    dev_px: { min: 8, max: 64, step: 1, unit: "px", chips: [14, 16, 18, 20, 24, 28, 32, 36] },
-    x_mm: { min: 1, max: 8, step: 0.1, unit: "mm", chips: [1.5, 2.0, 2.5, 3.0, 3.5, 4.0] },
-    cap_mm: { min: 1.5, max: 12, step: 0.1, unit: "mm", chips: [2.5, 3.0, 3.5, 4.0, 4.5, 5.5] },
-  };
-
-  function syncCheckRange() {
-    const cfg = CHECK_UNIT_CONFIG[state.check_unit] || CHECK_UNIT_CONFIG.ui_pt;
-    const range = $("range-check-value");
-    if (!range) return;
-    range.min = String(cfg.min);
-    range.max = String(cfg.max);
-    range.step = String(cfg.step);
-    range.value = String(Math.min(cfg.max, Math.max(cfg.min, state.check_value)));
-    document.querySelectorAll("#check-size-chips .chip").forEach((btn) => {
-      btn.classList.toggle("active", Math.abs(parseFloat(btn.dataset.checkVal) - state.check_value) < 0.05);
-    });
+  function valueForUnitFromResult(res, unit) {
+    switch (unit) {
+      case "css_px": return Number(res.font_css_px.toFixed(1));
+      case "phys_pt": return Number(res.pt_physical.toFixed(1));
+      case "dev_px": return Number(res.font_dev_px.toFixed(1));
+      case "x_mm": return Number(res.x_height_mm.toFixed(2));
+      case "cap_mm": return Number(res.cap_height_mm.toFixed(2));
+      default: return Number(res.pt_ui.toFixed(1));
+    }
   }
 
-  function renderCheckPresets() {
-    const wrap = $("check-size-chips");
-    if (!wrap) return;
-    const cfg = CHECK_UNIT_CONFIG[state.check_unit] || CHECK_UNIT_CONFIG.ui_pt;
-    const digits = cfg.step < 0.5 ? 1 : 0;
-    wrap.innerHTML = cfg.chips
-      .map((v) => {
-        const active = Math.abs(v - state.check_value) < 0.05 ? " active" : "";
-        return `<button type="button" class="chip${active}" data-check-val="${v}">${fmt(v, digits)} ${cfg.unit}</button>`;
-      })
-      .join("");
-    wrap.querySelectorAll(".chip").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.check_value = parseFloat(btn.dataset.checkVal);
-        $("input-check-value").value = state.check_value;
-        syncCheckRange();
-        recompute();
-      });
-    });
-    syncCheckRange();
+  function stepForCheckUnit(unit) {
+    return unit === "x_mm" || unit === "cap_mm" ? "0.1" : "0.5";
   }
 
   function updateModeVisibility() {
-    const isRec = state.mode === "recommend";
-    const isChk = state.mode === "check";
     const isCmp = state.mode === "compare";
-
-    $("view-recommend").classList.toggle("hidden", !isRec);
-    $("view-check-banner").classList.toggle("hidden", !isChk);
-    $("view-visuals").classList.toggle("hidden", isCmp);
+    $("view-cockpit").classList.toggle("hidden", isCmp);
     $("view-compare").classList.toggle("hidden", !isCmp);
+    document.querySelectorAll(".topbar [data-mode]").forEach((b) => {
+      b.classList.toggle("active", isCmp ? b.dataset.mode === "compare" : b.dataset.mode === "recommend");
+    });
+  }
+
+  function syncInlineCheckUI() {
+    const active = state.customCheckActive;
+    $("inline-check-bar").classList.toggle("is-active", active);
+    $("inline-verdict").classList.toggle("hidden", !active);
+    $("btn-reset-check").classList.toggle("hidden", !active);
+    $("input-check-value").step = stepForCheckUnit(state.check_unit);
   }
 
   function buildPayload() {
@@ -342,11 +311,6 @@
       value: state.check_value,
       unit: state.check_unit,
     };
-  }
-
-  function setupSummaryText(ppiNative) {
-    const resShort = `${state.width_px}×${state.height_px}`;
-    return `${fmt(state.diagonal_in, 0)}″ · ${resShort} (${fmt(ppiNative, 1)} PPI) · ${Math.round(state.scale_factor * 100)} % · ${fmt(state.distance_cm, 0)} cm · ${state.font_name}`;
   }
 
   // Everyday web/office typefaces defining the real-world x-height/cap-height spread
@@ -386,92 +350,80 @@
     };
   }
 
-  // --- Render 3 Recommendation Cards + Selected Visuals ---
+  // --- Render Top Readouts (1 Clear Value per Card) + Spectrum & Specimen ---
   function renderRecommend(bundle) {
     state.lastRecommend = bundle;
     $("live-ppi-badge").textContent = `${fmt(bundle.ppi_native, 1)} PPI`;
-    $("setup-summary").textContent = setupSummaryText(bundle.ppi_native);
 
     const rec = bundle.recommended || {};
     const reserve = bundle.reserve || {};
     const compact = state.profile === "compact";
     const reader = state.profile === "reader";
-    const big = compact
+    const activeTier = compact
       ? { consult: bundle.consult, body: bundle.body, display: bundle.display }
       : reader ? reserve : rec;
     const isTypical = state.font_id === "typical";
-    document.querySelectorAll("[data-profile]").forEach((b) => b.classList.toggle("active", b.dataset.profile === state.profile));
-    $("profile-hint").textContent = tr(
-      compact ? "profile_compact_hint" : reader ? "profile_reader_hint" : "profile_normal_hint"
-    );
 
-    const optLine = $("optimal-range-line");
-    if (optLine && bundle.body && reserve.body) {
-      const de = state.lang === "de";
-      const loPt = bundle.body.pt_ui;
-      const hiPt = Math.max(loPt * 1.15, reserve.body.pt_ui);
-      const pxPerPt = bundle.body.font_css_px / bundle.body.pt_ui;
-      const fmtRng = (a, b, unit, d = 1) => Math.abs(b - a) < (d === 0 ? 0.5 : 0.05)
-        ? `${fmt(a, d)}\u00A0${unit}`
-        : `${fmt(a, d)}\u2060–\u2060${fmt(b, d)}\u00A0${unit}`;
-      if (isTypical) {
-        const minTypicalX = Math.min(...TYPICAL_FONT_IDS.map((id) => {
-          const f = state.fonts.find((x) => x.id === id);
-          return f ? f.x_ratio : 0.5;
-        }));
-        const safeLoPt = Math.min(hiPt, loPt * (bundle.body.x_ratio / minTypicalX));
-        const optLbl = de ? "Optimal (Mitte):" : "Optimal (median):";
-        const safeLbl = de ? "Alle Schriften sicher (inkl. Times/Calibri):" : "Safe for all common fonts (incl. Times/Calibri):";
-        optLine.innerHTML =
-          `<span class="opt-dot"></span><span>${optLbl}</span> <strong>${fmtRng(loPt, hiPt, "pt")}</strong> <span>(${fmtRng(loPt * pxPerPt, hiPt * pxPerPt, "px", 0)})</span>`
-          + `<span class="opt-safe-pill"><span>${safeLbl}</span> <strong>${fmtRng(safeLoPt, hiPt, "pt")}</strong> <span>(${fmtRng(safeLoPt * pxPerPt, hiPt * pxPerPt, "px", 0)})</span></span>`;
-      } else {
-        const label = de ? "Optimaler Fließtext-Bereich:" : "Optimal body-text range:";
-        optLine.innerHTML = `<span class="opt-dot"></span><span>${label}</span> <strong>${fmtRng(loPt, hiPt, "pt")}</strong> <span>(${fmtRng(loPt * pxPerPt, hiPt * pxPerPt, "px", 0)} CSS)</span>`;
-      }
-    }
+    document.querySelectorAll("[data-profile]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.profile === state.profile);
+    });
 
-    let activeSpread = null;
+    const minTypicalX = Math.min(...TYPICAL_FONT_IDS.map((id) => {
+      const f = state.fonts.find((x) => x.id === id);
+      return f ? f.x_ratio : 0.5;
+    }));
+    const loPt = bundle.body.pt_ui;
+    const hiPt = Math.max(loPt * 1.15, (reserve.body || bundle.body).pt_ui);
+    const safeLoPt = Math.min(hiPt, loPt * (bundle.body.x_ratio / minTypicalX));
+
     ["consult", "body", "display"].forEach((role) => {
       const m = bundle[role];
-      const r = big[role] || rec[role] || m;
+      const r = activeTier[role] || rec[role] || m;
       const sp = typicalRoleSpread(bundle, role);
       const curBand = sp ? (compact ? sp.min : reader ? sp.res : sp.rec) : null;
-      if (role === state.activeRole) activeSpread = curBand;
 
-      const ptEl = $(`rec-${role}-pt`);
-      ptEl.classList.toggle("is-range", isTypical && Boolean(curBand));
+      $(`rec-${role}-pt`).textContent = `${fmt(r.pt_ui, 1)}\u00A0pt`;
+      $(`rec-${role}-px`).textContent = `${Math.round(r.font_css_px)}\u00A0px`;
 
-      const rng = (a, b, d = 1) => `${fmt(a, d)}\u2060–\u2060${fmt(b, d)}`;
+      const subEl = $(`rec-${role}-sub`);
       if (isTypical && curBand) {
-        ptEl.textContent = `${rng(curBand[0], curBand[1])}\u00A0pt`;
-        $(`rec-${role}-px`).textContent =
-          `${tr("font_median_short")} ${fmt(r.pt_ui, 1)}\u00A0pt · CSS\u00A0${rng(curBand[0] * sp.cssPerPt, curBand[1] * sp.cssPerPt, 0)}\u00A0px`;
-        $(`rec-${role}-tiers`).textContent =
-          `${tr("tier_min_short")}\u00A0${rng(sp.min[0], sp.min[1])} · ${tr("tier_rec_short")}\u00A0${rng(sp.rec[0], sp.rec[1])} · ${tr("tier_reserve_short")}\u00A0${rng(sp.res[0], sp.res[1])}\u00A0pt`;
+        const rngStr = `${fmt(curBand[0], 1)}\u2060–\u2060${fmt(curBand[1], 1)}\u00A0pt`;
+        subEl.textContent = role === "body"
+          ? `${tr("role_spread_prefix")} ${rngStr} · ${tr("role_all_safe_prefix")} ${fmt(safeLoPt, 1)}\u00A0pt`
+          : `${tr("role_spread_prefix")} ${rngStr}`;
       } else {
-        ptEl.textContent = `${fmt(r.pt_ui, 1)}\u00A0pt`;
-        const ctx = curBand ? ` · ${tr("font_range_short")}\u00A0${rng(curBand[0], curBand[1])}\u00A0pt` : "";
-        $(`rec-${role}-px`).textContent = `CSS\u00A0${fmt(r.font_css_px, 1)}\u00A0px${ctx}`;
-        const t = (k, v) => `${tr(k)}\u00A0${fmt(v, 1)}`;
-        $(`rec-${role}-tiers`).textContent = [
-          t("tier_min_short", m.pt_ui),
-          rec[role] ? t("tier_rec_short", rec[role].pt_ui) : null,
-          reserve[role] ? t("tier_reserve_short", reserve[role].pt_ui) : null,
-        ].filter(Boolean).join(" · ") + "\u00A0pt";
+        subEl.textContent = `x ${fmt(r.x_height_mm, 2)} mm · Print ${fmt(r.pt_physical, 1)} pt`;
       }
     });
 
-    const activeRes = big[state.activeRole] || rec[state.activeRole] || bundle[state.activeRole] || bundle.body;
-    const activeTitle = tr(`card_${state.activeRole}_title`);
-    $("preview-active-label").textContent = isTypical && activeSpread
-      ? `${activeTitle} · ${tr("font_median_short")} ${fmt(activeRes.pt_ui, 1)} pt (${fmt(activeSpread[0], 1)}–${fmt(activeSpread[1], 1)} pt)`
-      : `${activeTitle} · ${fmt(activeRes.pt_ui, 1)} pt (${fmt(activeRes.font_css_px, 1)} CSS px)`;
     renderAppSettings(bundle);
-    renderVisuals(activeRes, isTypical ? activeSpread : null);
+    syncInlineCheckUI();
+
+    if (!state.customCheckActive) {
+      const bodyRes = activeTier.body || rec.body || bundle.body;
+      const consultRes = activeTier.consult || rec.consult || bundle.consult;
+      const displayRes = activeTier.display || rec.display || bundle.display;
+
+      if (document.activeElement !== $("input-check-value")) {
+        state.check_value = valueForUnitFromResult(bodyRes, state.check_unit);
+        $("input-check-value").value = state.check_value;
+      }
+      renderWarnings(bodyRes.warnings);
+      renderSpectrumSVG(bodyRes);
+      renderAudit(bodyRes.evaluations);
+      renderSpecimen(bodyRes, consultRes, displayRes, false);
+      updateKlvMeta(bodyRes);
+    }
   }
 
-  // --- Practical per-app starting settings (Browser zoom, Windows scale/text, Terminal, VS Code) ---
+  function updateKlvMeta(res) {
+    const showKlv = res.klv_factor != null && Math.abs(res.klv_factor - 1.0) > 0.01;
+    $("klv-meta").innerHTML = showKlv
+      ? `K<sub>LV</sub> ×${fmt(res.klv_factor, 2)} · Visus ${fmt(res.visus, 2)}`
+      : `Visus ${fmt(res.visus, 2)}`;
+  }
+
+  // --- Practical per-app starting settings ---
   function renderAppSettings(bundle) {
     const bEl = $("set-browser-val");
     const osEl = $("set-os-val");
@@ -487,7 +439,7 @@
     const bodyMin = bundle.body;
     const bodyTarget = compact ? bundle.body : (reader ? bundle.reserve : bundle.recommended).body;
 
-    // 1. Browser page zoom (relative to 16 px root font size; rounded to 5 % steps)
+    // 1. Browser page zoom
     const round5 = (x) => Math.max(90, Math.round(x / 5) * 5);
     const zLo = round5((bodyMin.font_css_px / 16.0) * 100);
     const zHi = round5((bodyTarget.font_css_px / 16.0) * 100);
@@ -499,9 +451,7 @@
       bEl.textContent = `${Math.max(100, zLo)}\u2060–\u2060${zHi} % Zoom`;
     }
 
-    // 2. Windows / OS scaling & text size: static OS chrome is familiar and scanned
-    // by position/shape (ANSI/HFES allows ~10' H ≈ 7.5' x for non-critical labels,
-    // scaled with K_LV), unlike unfamiliar body text on websites/documents.
+    // 2. Windows / OS scaling & text size
     const ptPerBodyMm = bundle.body.pt_ui / bundle.body.font_body_mm;
     const osChromePtSegoe = (bundle.consult.x_height_mm * 0.75 / 0.5) * ptPerBodyMm;
     const ratio = osChromePtSegoe / 9.0;
@@ -521,10 +471,10 @@
       osSub.textContent = de ? `aktuell ${curScalePct} % sehr klein` : `current ${curScalePct}% is small`;
     }
 
-    // 3 & 4. Terminal / PyCharm (pt) & VS Code / CSS (px) using mono metrics
+    // 3 & 4. Terminal / PyCharm (pt) & VS Code / CSS (px)
     const curFont = state.fonts.find((f) => f.id === state.font_id);
     const isMono = curFont && curFont.category === "mono";
-    const monoX = isMono ? state.x_ratio : 0.526; // Cascadia Mono / JetBrains Mono range
+    const monoX = isMono ? state.x_ratio : 0.526;
     const monoCap = isMono ? state.cap_ratio : 0.714;
     const cssPerPt = bundle.body.font_css_px / bundle.body.pt_ui;
     const monoDinPt = (bundle.body.x_height_mm / monoX) * ptPerBodyMm;
@@ -543,61 +493,44 @@
     vEl.textContent = compact || pxLo === pxHi ? `${pxHi}\u00A0px` : `${pxLo}\u2060–\u2060${pxHi}\u00A0px`;
   }
 
-  // --- Render Check Mode Verdict + Visuals ---
-  function renderCheck(res) {
+  // --- Render Inline Custom Size Check ---
+  function renderInlineCheck(res) {
     state.lastCheck = res;
     $("live-ppi-badge").textContent = `${fmt(res.ppi_native, 1)} PPI`;
-    if ($("check-setup-summary")) {
-      $("check-setup-summary").textContent = setupSummaryText(res.ppi_native);
-    }
+    syncInlineCheckUI();
 
     const dinBody = res.evaluations.find((e) => e.preset_id === "din1450_body");
     const dinConsult = res.evaluations.find((e) => e.preset_id === "din1450_consult");
-    const card = $("verdict-card");
-    card.classList.remove("verdict-warn", "verdict-fail");
+    const verdictEl = $("inline-verdict");
+    verdictEl.classList.remove("verdict-ok", "verdict-warn", "verdict-fail");
 
     const ptPerArc = res.pt_ui / res.x_angle_arcmin;
     const xOverCap = res.x_ratio / res.cap_ratio;
     const optLoPt = res.recommended_body_pt_ui;
     const optHiPt = Math.max(optLoPt, 22.0 * xOverCap * ptPerArc);
-    const pxPerPt = res.font_css_px / res.pt_ui;
 
+    let badgeLabel;
     if (dinBody && dinBody.status === "pass") {
-      $("verdict-text").textContent = res.pt_ui > optHiPt * 1.03
-        ? tr("check_verdict_reserve")
-        : tr("check_verdict_pass");
+      verdictEl.classList.add("verdict-ok");
+      badgeLabel = res.pt_ui > optHiPt * 1.03 ? tr("check_badge_reserve") : tr("check_badge_optimal");
     } else if (dinConsult && dinConsult.status === "pass") {
-      card.classList.add("verdict-warn");
-      $("verdict-text").textContent = tr("check_verdict_small_body");
+      verdictEl.classList.add("verdict-warn");
+      badgeLabel = tr("check_badge_tight");
     } else {
-      card.classList.add("verdict-fail");
-      $("verdict-text").textContent = tr("check_verdict_too_small");
+      verdictEl.classList.add("verdict-fail");
+      badgeLabel = tr("check_badge_small");
     }
 
-    const optPtStr = Math.abs(optHiPt - optLoPt) < 0.05
-      ? `${fmt(optLoPt, 1)} pt`
-      : `${fmt(optLoPt, 1)}–${fmt(optHiPt, 1)} pt`;
-    const optPxStr = Math.abs(optHiPt - optLoPt) < 0.05
-      ? `${fmt(optLoPt * pxPerPt, 0)} CSS px`
-      : `${fmt(optLoPt * pxPerPt, 0)}–${fmt(optHiPt * pxPerPt, 0)} CSS px`;
-    $("verdict-rec").textContent = `${tr("check_recommend_prefix")} ${optPtStr} (${optPxStr})`;
-    $("chk-x-angle").textContent = `${fmt(res.x_angle_arcmin, 1)}′`;
-    $("chk-cap-angle").textContent = `${fmt(res.cap_angle_arcmin, 1)}′`;
-    $("chk-x-mm").textContent = `${fmt(res.x_height_mm, 2)} mm`;
-    $("preview-active-label").textContent = `${fmt(res.pt_ui, 1)} pt (${fmt(res.font_css_px, 1)} CSS px)`;
+    verdictEl.textContent = `${badgeLabel} · x ${fmt(res.x_angle_arcmin, 1)}′ · H ${fmt(res.cap_angle_arcmin, 1)}′`;
+    verdictEl.title = dinBody && dinBody.status === "pass"
+      ? (res.pt_ui > optHiPt * 1.03 ? tr("check_verdict_reserve") : tr("check_verdict_pass"))
+      : (dinConsult && dinConsult.status === "pass" ? tr("check_verdict_small_body") : tr("check_verdict_too_small"));
 
-    renderVisuals(res);
-  }
-
-  function renderVisuals(res, fontSpread = null) {
     renderWarnings(res.warnings);
-    renderSpecimen(res);
-    renderGeometrySVG(res);
-    renderSpectrumSVG(res, fontSpread);
+    renderSpectrumSVG(res);
     renderAudit(res.evaluations);
-    $("klv-meta").innerHTML = res.klv_factor != null
-      ? `K<sub>LV</sub> ×${fmt(res.klv_factor, 2)} · Visus ${fmt(res.visus, 2)}`
-      : `Visus ${fmt(res.visus, 2)}`;
+    renderSpecimen(res, null, null, true);
+    updateKlvMeta(res);
   }
 
   function renderWarnings(warnings) {
@@ -608,55 +541,112 @@
       return;
     }
     box.classList.remove("hidden");
-    box.innerHTML = warnings.map((w) => `<div>! ${tr(`warn_${w}`)}</div>`).join("");
+    box.innerHTML = warnings.map((w) => `<span>! ${tr(`warn_${w}`)}</span>`).join("");
   }
 
-  // --- Visual 1: 1:1 Type Preview ---
-  function renderSpecimen(res) {
-    const el = $("specimen-text");
-    const para = $("specimen-paragraph");
-    const wrap = $("specimen-text-wrap");
-    const cssPx = Math.min(160, Math.max(7, res.font_css_px));
-
-    el.style.fontFamily = state.css_family;
-    el.style.fontSize = `${cssPx}px`;
-    para.style.fontFamily = state.css_family;
-    para.style.fontSize = `${Math.min(48, cssPx)}px`;
-
-    const capPx = cssPx * res.cap_ratio;
-    const xPx = cssPx * res.x_ratio;
-    const baselineFromBottom = cssPx * 0.16;
-
-    wrap.querySelector(".guide-base").style.bottom = `${baselineFromBottom}px`;
-    wrap.querySelector(".guide-x").style.bottom = `${baselineFromBottom + xPx}px`;
-    wrap.querySelector(".guide-cap").style.bottom = `${baselineFromBottom + capPx}px`;
-
-    $("specimen-dims").innerHTML = `
-      <span>em: ${fmt(res.font_css_px, 1)} CSS px (${fmt(res.font_dev_px, 1)} Panel px)</span>
-      <span>x: ${fmt(res.x_height_mm, 2)} mm (${fmt(res.x_height_dev_px, 1)} px)</span>
-      <span>H: ${fmt(res.cap_height_mm, 2)} mm</span>
-      <span>Print: ${fmt(res.pt_physical, 1)} pt</span>
-    `;
-  }
-
-  // Draw SVGs in the container's real pixel width (1 user unit = 1 CSS px), so
-  // labels keep their size on phones instead of shrinking with a fixed viewBox.
   function svgWidth(svg) {
     const w = Math.round((svg.parentElement && svg.parentElement.clientWidth) || 0);
-    return w > 0 ? Math.max(300, Math.min(760, w)) : 760;
+    return w > 0 ? Math.max(260, Math.min(1600, w)) : 760;
   }
 
-  // --- Visual 2: Eye <-> Display Optical Geometry ---
+  // --- Honest 1:1 Specimen: Mathematically Exact SVG Baseline Gauge + Live Hierarchy ---
+  function renderSpecimen(bodyRes, consultRes, displayRes, isCustomTest) {
+    // 1. Scale honesty check (does the user's current screen & DPR match the configured display?)
+    const dpr = window.devicePixelRatio || 1;
+    const scaleMatches = Math.abs(dpr - state.scale_factor) < 0.06;
+    const resMatches = !window.screen
+      || (Math.abs(window.screen.width * dpr - state.width_px) <= 80
+          && Math.abs(window.screen.height * dpr - state.height_px) <= 80);
+    $("specimen-honesty-meta").textContent = scaleMatches && resMatches
+      ? tr("specimen_honest_match")
+      : tr("specimen_honest_diff");
+
+    // 2. Mathematically exact SVG alphabetic-baseline gauge (H / x / 0)
+    const svg = $("svg-specimen");
+    const W = svgWidth(svg);
+    const cssPx = Math.min(64, Math.max(8, bodyRes.font_css_px));
+    const capPx = cssPx * bodyRes.cap_ratio;
+    const xPx = cssPx * bodyRes.x_ratio;
+    const padTop = 14;
+    const baseY = Math.round(padTop + Math.max(capPx, cssPx * 0.78)) + 3;
+    const svgH = Math.max(64, Math.round(baseY + cssPx * 0.28 + 8));
+    const capY = baseY - capPx;
+    const xY = baseY - xPx;
+    const safeFamily = state.css_family.replace(/"/g, "'");
+
+    svg.setAttribute("viewBox", `0 0 ${W} ${svgH}`);
+    svg.innerHTML = `
+      <line x1="20" y1="${capY}" x2="${W - 4}" y2="${capY}" stroke="var(--border-strong)" stroke-width="1" stroke-dasharray="3 3" />
+      <text x="2" y="${capY + 3}" font-family="Consolas, monospace" font-size="9.5" fill="var(--ink-subtle)">H</text>
+
+      <line x1="20" y1="${xY}" x2="${W - 4}" y2="${xY}" stroke="var(--signal)" stroke-width="1" stroke-dasharray="3 2" />
+      <text x="${W - 2}" y="${xY - 3}" text-anchor="end" font-family="Consolas, monospace" font-size="9.5" font-weight="600" fill="var(--signal-ink)">x</text>
+
+      <line x1="20" y1="${baseY}" x2="${W - 4}" y2="${baseY}" stroke="var(--ink-subtle)" stroke-width="1" />
+      <text x="2" y="${baseY + 3}" font-family="Consolas, monospace" font-size="9.5" fill="var(--ink-subtle)">0</text>
+
+      <text x="24" y="${baseY}" dominant-baseline="alphabetic" font-family="${safeFamily}" font-size="${cssPx}" fill="var(--ink)">Hamburgefonstiv</text>
+    `;
+
+    $("specimen-dims").innerHTML = `
+      <span>em ${fmt(bodyRes.font_css_px, 1)} px (${fmt(bodyRes.font_dev_px, 1)} Panel)</span>
+      <span>x ${fmt(bodyRes.x_height_mm, 2)} mm (${fmt(bodyRes.x_height_dev_px, 1)} px)</span>
+      <span>H ${fmt(bodyRes.cap_height_mm, 2)} mm</span>
+      <span>Print ${fmt(bodyRes.pt_physical, 1)} pt</span>
+    `;
+
+    // 3. Live 3-tier typographic hierarchy (or focused test specimen when testing custom size)
+    const curFont = state.fonts.find((f) => f.id === state.font_id);
+    const isMono = Boolean(curFont && curFont.category === "mono");
+    const headEl = $("spec-sample-head");
+    const bodyEl = $("spec-sample-body");
+    const uiEl = $("spec-sample-ui");
+
+    bodyEl.classList.toggle("is-code", isMono);
+    bodyEl.style.fontFamily = state.css_family;
+
+    if (isCustomTest) {
+      const de = state.lang === "de";
+      headEl.style.fontFamily = "var(--font-mono)";
+      headEl.style.fontSize = "11.5px";
+      headEl.style.color = "var(--ink-muted)";
+      headEl.textContent = `${de ? "Prüfgröße" : "Test size"}: ${fmt(bodyRes.pt_ui, 1)} pt · ${fmt(bodyRes.font_css_px, 1)} CSS px`;
+
+      bodyEl.style.fontSize = `${Math.min(54, Math.max(7, bodyRes.font_css_px))}px`;
+      bodyEl.textContent = isMono
+        ? "def visual_angle(h_mm: float, d_mm: float) -> float:\n    return 2.0 * math.atan(h_mm / (2.0 * d_mm))"
+        : tr("specimen_sample_body");
+      uiEl.classList.add("hidden");
+    } else {
+      headEl.style.fontFamily = state.css_family;
+      headEl.style.fontSize = `${Math.min(38, Math.max(12, displayRes.font_css_px))}px`;
+      headEl.style.color = "var(--ink)";
+      headEl.textContent = isMono ? tr("specimen_sample_code_head") : tr("specimen_sample_heading");
+
+      bodyEl.style.fontSize = `${Math.min(32, Math.max(9, bodyRes.font_css_px))}px`;
+      bodyEl.textContent = isMono
+        ? "def visual_angle(h_mm: float, d_mm: float) -> float:\n    return 2.0 * math.atan(h_mm / (2.0 * d_mm))"
+        : tr("specimen_sample_body");
+
+      uiEl.classList.remove("hidden");
+      uiEl.style.fontFamily = state.css_family;
+      uiEl.style.fontSize = `${Math.min(22, Math.max(8, consultRes.font_css_px))}px`;
+      uiEl.textContent = tr("specimen_sample_ui");
+    }
+  }
+
+  // --- Optical Geometry (inside "Normen & Quellen" background section) ---
   function renderGeometrySVG(res) {
     const svg = $("svg-geometry");
+    if (!svg) return;
     const W = svgWidth(svg);
-    const compact = W < 560;
-    const Hd = 190;
-    const H = compact ? Hd + 44 : Hd;
-    const cy = 96;
-    const eyeX = compact ? 46 : 68;
-    const maxDispX = W - (compact ? 112 : 150);
-    const minDispX = eyeX + (maxDispX - eyeX) * 0.32;
+    const compact = W < 360;
+    const Hd = 144;
+    const H = compact ? Hd + 38 : Hd;
+    const cy = 72;
+    const eyeX = compact ? 40 : 50;
+    const maxDispX = W - (compact ? 98 : 114);
+    const minDispX = eyeX + Math.max(54, (maxDispX - eyeX) * 0.34);
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
 
     const clampedD = Math.min(150, Math.max(30, res.distance_cm));
@@ -664,30 +654,31 @@
 
     const trueHalfRad = ((res.x_angle_arcmin / 60) * Math.PI) / 180 / 2;
     const trueHalfPx = (dispX - eyeX) * Math.tan(trueHalfRad);
-    const visualFactor = Math.max(1, Math.min(40, 25 / Math.max(trueHalfPx, 0.5)));
-    const xHalfPx = Math.min(46, Math.max(11, trueHalfPx * visualFactor));
-    const capHalfPx = Math.min(60, xHalfPx * (res.cap_ratio / res.x_ratio));
+    const visualFactor = Math.max(1, Math.min(40, 20 / Math.max(trueHalfPx, 0.5)));
+    const xHalfPx = Math.min(34, Math.max(9, trueHalfPx * visualFactor));
+    const capHalfPx = Math.min(44, xHalfPx * (res.cap_ratio / res.x_ratio));
 
-    $("geom-scale-note").textContent = `${tr("viz_geometry_note")} (≈ ×${Math.round(visualFactor)})`;
+    const de = state.lang === "de";
+    $("geom-scale-note").textContent = `${de ? "Sehkegel" : "Cone"} ≈ ×${Math.round(visualFactor)}`;
 
-    const arcRadius = Math.min(88, (dispX - eyeX) * 0.30);
+    const arcRadius = Math.min(68, (dispX - eyeX) * 0.32);
     const coneAngleRad = Math.atan2(xHalfPx, dispX - eyeX);
     const arcX = eyeX + arcRadius * Math.cos(coneAngleRad);
     const arcY1 = cy - arcRadius * Math.sin(coneAngleRad);
     const arcY2 = cy + arcRadius * Math.sin(coneAngleRad);
-    const angleLabelX = Math.max(eyeX + 64, (eyeX + dispX) / 2);
-    const topLabelY = compact ? Hd + 20 : Math.max(18, cy - capHalfPx - 12);
-    const botLabelY = compact ? Hd + 38 : Math.min(Hd - 34, cy + capHalfPx + 17);
-    const angleX = compact ? 14 : angleLabelX;
+    const angleLabelX = Math.max(eyeX + 54, (eyeX + dispX) / 2);
+    const topLabelY = compact ? Hd + 16 : Math.max(15, cy - capHalfPx - 8);
+    const botLabelY = compact ? Hd + 32 : Math.min(Hd - 26, cy + capHalfPx + 14);
+    const angleX = compact ? 10 : angleLabelX;
     const angleAnchor = compact ? "start" : "middle";
-    const xLabelY = cy - xHalfPx + 4;
-    const capLabelY = Math.max(cy + capHalfPx - 2, xLabelY + 30);
+    const xLabelY = Math.max(24, cy - xHalfPx + 4);
+    const capLabelY = Math.min(Hd - 24, Math.max(cy + capHalfPx + 2, xLabelY + 26));
 
     svg.innerHTML = `
-      <line x1="20" y1="${cy}" x2="${W - 20}" y2="${cy}" stroke="var(--grid-line)" stroke-width="1" />
+      <line x1="14" y1="${cy}" x2="${W - 12}" y2="${cy}" stroke="var(--grid-line)" stroke-width="1" />
 
       <polygon points="${eyeX},${cy} ${dispX},${cy - capHalfPx} ${dispX},${cy + capHalfPx}" fill="var(--bg-recess)" opacity="0.8" />
-      <polygon points="${eyeX},${cy} ${dispX},${cy - xHalfPx} ${dispX},${cy + xHalfPx}" fill="var(--signal)" opacity="0.16" />
+      <polygon points="${eyeX},${cy} ${dispX},${cy - xHalfPx} ${dispX},${cy + xHalfPx}" fill="var(--signal)" opacity="0.14" />
 
       <line x1="${eyeX}" y1="${cy}" x2="${dispX}" y2="${cy - capHalfPx}" stroke="var(--ink-subtle)" stroke-width="1" stroke-dasharray="3 3" />
       <line x1="${eyeX}" y1="${cy}" x2="${dispX}" y2="${cy + capHalfPx}" stroke="var(--ink-subtle)" stroke-width="1" stroke-dasharray="3 3" />
@@ -695,48 +686,46 @@
       <line x1="${eyeX}" y1="${cy}" x2="${dispX}" y2="${cy + xHalfPx}" stroke="var(--signal)" stroke-width="1.5" />
 
       <path d="M ${arcX} ${arcY1} A ${arcRadius} ${arcRadius} 0 0 1 ${arcX} ${arcY2}" fill="none" stroke="var(--signal)" stroke-width="1.5" />
-      <text x="${angleX}" y="${topLabelY}" text-anchor="${angleAnchor}" font-family="Consolas, monospace" font-size="11.5" font-weight="600" fill="var(--signal-ink)">
-        α<tspan dy="2.5" font-size="8.5">x</tspan><tspan dy="-2.5"> = ${fmt(res.x_angle_arcmin, 1)}′ (${fmt(res.x_angle_deg, 2)}°)</tspan>
+      <text x="${angleX}" y="${topLabelY}" text-anchor="${angleAnchor}" font-family="Consolas, monospace" font-size="11" font-weight="600" fill="var(--signal-ink)">
+        α<tspan dy="2.5" font-size="8">x</tspan><tspan dy="-2.5"> = ${fmt(res.x_angle_arcmin, 1)}′ (${fmt(res.x_angle_deg, 2)}°)</tspan>
       </text>
-      <text x="${angleX}" y="${botLabelY}" text-anchor="${angleAnchor}" font-family="Consolas, monospace" font-size="10.5" fill="var(--ink-muted)">
+      <text x="${angleX}" y="${botLabelY}" text-anchor="${angleAnchor}" font-family="Consolas, monospace" font-size="10" fill="var(--ink-muted)">
         α<tspan dy="2.5" font-size="8">H</tspan><tspan dy="-2.5"> = ${fmt(res.cap_angle_arcmin, 1)}′ (${fmt(res.cap_angle_deg, 2)}°)</tspan>
       </text>
 
-      <path d="M ${eyeX - 24} ${cy} Q ${eyeX - 10} ${cy - 14} ${eyeX + 4} ${cy} Q ${eyeX - 10} ${cy + 14} ${eyeX - 24} ${cy} Z"
+      <path d="M ${eyeX - 22} ${cy} Q ${eyeX - 9} ${cy - 12} ${eyeX + 4} ${cy} Q ${eyeX - 9} ${cy + 12} ${eyeX - 22} ${cy} Z"
             fill="var(--bg-surface)" stroke="var(--ink)" stroke-width="1.5" />
-      <circle cx="${eyeX - 8}" cy="${cy}" r="4.5" fill="var(--ink)" />
-      <circle cx="${eyeX - 6.5}" cy="${cy - 1.5}" r="1.2" fill="var(--bg-surface)" />
-      <text x="${eyeX - 10}" y="${cy + 30}" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--ink-muted)">${tr("viz_eye")}</text>
+      <circle cx="${eyeX - 7}" cy="${cy}" r="4" fill="var(--ink)" />
+      <circle cx="${eyeX - 5.6}" cy="${cy - 1.3}" r="1.1" fill="var(--bg-surface)" />
+      <text x="${eyeX - 9}" y="${cy + 25}" text-anchor="middle" font-size="10" font-weight="600" fill="var(--ink-muted)">${tr("viz_eye")}</text>
 
-      <line x1="${dispX}" y1="20" x2="${dispX}" y2="${Hd - 28}" stroke="var(--ink)" stroke-width="2" />
-      <line x1="${dispX + 6}" y1="${cy - capHalfPx}" x2="${dispX + 6}" y2="${cy + capHalfPx}" stroke="var(--ink-muted)" stroke-width="3" />
-      <line x1="${dispX}" y1="${cy - xHalfPx}" x2="${dispX}" y2="${cy + xHalfPx}" stroke="var(--signal)" stroke-width="4" />
+      <line x1="${dispX}" y1="16" x2="${dispX}" y2="${Hd - 22}" stroke="var(--ink)" stroke-width="2" />
+      <line x1="${dispX + 5}" y1="${cy - capHalfPx}" x2="${dispX + 5}" y2="${cy + capHalfPx}" stroke="var(--ink-muted)" stroke-width="2.8" />
+      <line x1="${dispX}" y1="${cy - xHalfPx}" x2="${dispX}" y2="${cy + xHalfPx}" stroke="var(--signal)" stroke-width="3.6" />
 
-      <text x="${dispX + 16}" y="${xLabelY}" font-family="Consolas, monospace" font-size="11.5" font-weight="600" fill="var(--signal-ink)">
+      <text x="${dispX + 13}" y="${xLabelY}" font-family="Consolas, monospace" font-size="10.5" font-weight="600" fill="var(--signal-ink)">
         x = ${fmt(res.x_height_mm, 2)} mm
       </text>
-      <text x="${dispX + 16}" y="${xLabelY + 14}" font-family="Consolas, monospace" font-size="10.5" fill="var(--ink-muted)">
+      <text x="${dispX + 13}" y="${xLabelY + 12}" font-family="Consolas, monospace" font-size="9.5" fill="var(--ink-muted)">
         (${fmt(res.x_height_dev_px, 1)} px)
       </text>
-      <text x="${dispX + 16}" y="${capLabelY}" font-family="Consolas, monospace" font-size="10.5" fill="var(--ink-muted)">
+      <text x="${dispX + 13}" y="${capLabelY}" font-family="Consolas, monospace" font-size="10" fill="var(--ink-muted)">
         H = ${fmt(res.cap_height_mm, 2)} mm
       </text>
-      <text x="${dispX}" y="13" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--ink-muted)">${tr("viz_display")}</text>
+      <text x="${dispX}" y="11" text-anchor="middle" font-size="10" font-weight="600" fill="var(--ink-muted)">${tr("viz_display")}</text>
 
-      <line x1="${eyeX}" y1="${Hd - 16}" x2="${dispX}" y2="${Hd - 16}" stroke="var(--ink)" stroke-width="1" />
-      <line x1="${eyeX}" y1="${Hd - 21}" x2="${eyeX}" y2="${Hd - 11}" stroke="var(--ink)" stroke-width="1" />
-      <line x1="${dispX}" y1="${Hd - 21}" x2="${dispX}" y2="${Hd - 11}" stroke="var(--ink)" stroke-width="1" />
-      <rect x="${(eyeX + dispX) / 2 - 44}" y="${Hd - 25}" width="88" height="17" fill="var(--bg-surface)" />
-      <text x="${(eyeX + dispX) / 2}" y="${Hd - 12}" text-anchor="middle" font-family="Consolas, monospace" font-size="11" font-weight="600" fill="var(--ink)">
+      <line x1="${eyeX}" y1="${Hd - 12}" x2="${dispX}" y2="${Hd - 12}" stroke="var(--ink)" stroke-width="1" />
+      <line x1="${eyeX}" y1="${Hd - 16}" x2="${eyeX}" y2="${Hd - 8}" stroke="var(--ink)" stroke-width="1" />
+      <line x1="${dispX}" y1="${Hd - 16}" x2="${dispX}" y2="${Hd - 8}" stroke="var(--ink)" stroke-width="1" />
+      <rect x="${(eyeX + dispX) / 2 - 40}" y="${Hd - 20}" width="80" height="15" fill="var(--bg-housing)" />
+      <text x="${(eyeX + dispX) / 2}" y="${Hd - 9}" text-anchor="middle" font-family="Consolas, monospace" font-size="10.5" font-weight="600" fill="var(--ink)">
         D = ${fmt(res.distance_cm, 0)} cm
       </text>
     `;
   }
 
-  // --- Visual 3: Standards Ensemble Chart ---
-  // One row per standard for body text on a shared pt axis.
-  // Invariants verified in docs/tla/FontTiersFixed.tla & docs/tla/ui-sweep.mjs.
-  function renderSpectrumSVG(res, fontSpread = null) {
+  // --- Standards Tuning Scale (with tactile fader cap; invariants in docs/tla/ui-sweep.mjs) ---
+  function renderSpectrumSVG(res) {
     const svg = $("svg-spectrum");
     const W = svgWidth(svg);
     const compact = W < 560;
@@ -746,14 +735,10 @@
     const dinBody = ev("din1450_body") ? ev("din1450_body").required_arcmin : 13.0;
     const H = (arc) => arc * xOverCap;
     const rows = [
-      { name: "DIN 1450", ref: de ? "x-Höhe" : "x-height", min: dinBody, band: null,
-        minLabel: de ? "Lesetext" : "body", bandLabel: null },
-      { name: "ISO 9241-303", ref: de ? "Versalhöhe" : "cap height", min: H(16), band: [H(20), H(22)],
-        minLabel: "16′ H", bandLabel: "20–22′ H" },
-      { name: "ANSI/HFES 100", ref: de ? "Versalhöhe" : "cap height", min: H(16), band: [H(22), H(30)],
-        minLabel: "16′ H", bandLabel: "22–30′ H" },
-      { name: "Legge & Bigelow", ref: de ? "x-Höhe" : "x-height", min: 12.0, band: [18.0, null],
-        minLabel: "CPS 12′", bandLabel: de ? "Ältere Augen 18′" : "Older eyes 18′" },
+      { name: "DIN 1450", ref: de ? "x-Höhe" : "x-height", min: dinBody, band: null, bandLabel: null },
+      { name: "ISO 9241-303", ref: de ? "Versalhöhe" : "cap height", min: H(16), band: [H(20), H(22)], bandLabel: "20–22′ H" },
+      { name: "ANSI/HFES 100", ref: de ? "Versalhöhe" : "cap height", min: H(16), band: [H(22), H(30)], bandLabel: "22–30′ H" },
+      { name: "Legge & Bigelow", ref: de ? "x-Höhe" : "x-height", min: 12.0, band: [18.0, null], bandLabel: de ? "Ältere Augen 18′" : "Older eyes 18′" },
     ];
 
     const ptPerArc = res.pt_ui / res.x_angle_arcmin;
@@ -771,8 +756,6 @@
     const tResEnd = Math.max(tOptHi, pt(H(30)));
     allPts.push(tResEnd);
 
-    // Option 3: In "Common typefaces" mode, compute the font-safe intersection inside Optimal
-    // where even small everyday fonts (Times New Roman, Calibri) meet DIN 1450 body >= 13' x.
     const isTypical = state.font_id === "typical";
     let tSafeLo = null;
     if (isTypical) {
@@ -784,21 +767,29 @@
       if (cand > tOptLo && cand < tOptHi) tSafeLo = cand;
     }
 
-    const span = Math.max(...allPts) - Math.min(...allPts);
-    const step = span > 24 ? 4 : span > 12 ? 2 : 1;
-    const lo = Math.max(0, Math.floor((Math.min(...allPts) - span * 0.15) / step) * step);
-    const hi = Math.ceil((Math.max(...allPts) + span * 0.12) / step) * step;
+    let lo, hi;
+    if (state.dragAxisLock) {
+      lo = state.dragAxisLock.lo;
+      hi = state.dragAxisLock.hi;
+    } else {
+      const span = Math.max(...allPts) - Math.min(...allPts);
+      const stepCalc = span > 24 ? 4 : span > 12 ? 2 : 1;
+      lo = Math.max(0, Math.floor((Math.min(...allPts) - span * 0.15) / stepCalc) * stepCalc);
+      hi = Math.ceil((Math.max(...allPts) + span * 0.12) / stepCalc) * stepCalc;
+    }
+    const axisSpan = hi - lo;
+    const step = axisSpan > 28 ? 4 : axisSpan > 14 ? 2 : 1;
 
-    const labelW = compact ? 0 : 152;
-    const padL = compact ? 12 : labelW + 12;
-    const padR = compact ? 12 : 20;
+    const labelW = compact ? 0 : 148;
+    const padL = compact ? 10 : labelW + 8;
+    const padR = compact ? 10 : 84;
     const zoneTop = 36;
-    const zoneH = 20;
-    const top = zoneTop + zoneH + (compact ? 36 : 30);
-    const rowH = compact ? 46 : 35;
-    const barH = 12;
-    const barOff = compact ? 22 : 11;
-    const Hsvg = top + rows.length * rowH + 30;
+    const zoneH = 16;
+    const top = zoneTop + zoneH + (compact ? 28 : 22);
+    const rowH = compact ? 42 : 26;
+    const barH = 10;
+    const barOff = compact ? 20 : 8;
+    const Hsvg = top + rows.length * rowH + 22;
     svg.setAttribute("viewBox", `0 0 ${W} ${Hsvg}`);
     const barW = W - padL - padR;
     const X = (p) => padL + ((Math.min(hi, Math.max(lo, p)) - lo) / (hi - lo)) * barW;
@@ -806,24 +797,24 @@
     const xc = X(cur);
 
     let out = "";
-    // Vertical Optimal backdrop column across the 4 norm rows (with intensified font-safe core in typical mode)
+    // Vertical Optimal backdrop column across the 4 norm rows
     const xOpt0 = X(tOptLo);
     const xOpt1 = X(tOptHi);
-    out += `<rect x="${xOpt0}" y="${top - 4}" width="${Math.max(2, xOpt1 - xOpt0)}" height="${rows.length * rowH + 2}" fill="var(--ok)" opacity="0.05" />`;
-    out += `<line x1="${xOpt0}" y1="${top - 4}" x2="${xOpt0}" y2="${top + rows.length * rowH - 2}" stroke="var(--ok)" stroke-width="1" stroke-dasharray="3 3" opacity="0.2" />`;
+    out += `<rect x="${xOpt0}" y="${top - 3}" width="${Math.max(2, xOpt1 - xOpt0)}" height="${rows.length * rowH + 1}" fill="var(--ok)" opacity="0.05" />`;
+    out += `<line x1="${xOpt0}" y1="${top - 3}" x2="${xOpt0}" y2="${top + rows.length * rowH - 2}" stroke="var(--ok)" stroke-width="1" stroke-dasharray="3 3" opacity="0.22" />`;
     if (tSafeLo !== null) {
       const xSafe0 = X(tSafeLo);
-      out += `<rect x="${xSafe0}" y="${top - 4}" width="${Math.max(2, xOpt1 - xSafe0)}" height="${rows.length * rowH + 2}" fill="var(--ok)" opacity="0.09" />`;
-      out += `<line x1="${xSafe0}" y1="${top - 4}" x2="${xSafe0}" y2="${top + rows.length * rowH - 2}" stroke="var(--ok)" stroke-width="1.15" stroke-dasharray="3 2" opacity="0.45" />`;
+      out += `<rect x="${xSafe0}" y="${top - 3}" width="${Math.max(2, xOpt1 - xSafe0)}" height="${rows.length * rowH + 1}" fill="var(--ok)" opacity="0.09" />`;
+      out += `<line x1="${xSafe0}" y1="${top - 3}" x2="${xSafe0}" y2="${top + rows.length * rowH - 2}" stroke="var(--ok)" stroke-width="1.15" stroke-dasharray="3 2" opacity="0.45" />`;
     }
-    out += `<line x1="${xOpt1}" y1="${top - 4}" x2="${xOpt1}" y2="${top + rows.length * rowH - 2}" stroke="var(--ok)" stroke-width="1" stroke-dasharray="3 3" opacity="0.3" />`;
+    out += `<line x1="${xOpt1}" y1="${top - 3}" x2="${xOpt1}" y2="${top + rows.length * rowH - 2}" stroke="var(--ok)" stroke-width="1" stroke-dasharray="3 3" opacity="0.3" />`;
 
-    // 4-zone Optimal-Peak strip: low red/amber left -> tall green Optimal peak -> calmer light green Reserve right
+    // 4-zone Optimal-Peak strip
     const zones = [
-      { a: lo, b: tAnyMin, fill: "var(--fail-bg)", op: 1, h: 5, label: "", isPeak: false },
-      { a: tAnyMin, b: tOptLo, fill: "var(--warn)", op: 0.5, h: 9, label: de ? "knapp" : "tight", isPeak: false },
-      { a: tOptLo, b: tOptHi, fill: "var(--ok)", op: tSafeLo !== null ? 0.48 : 0.85, h: 20, label: de ? "Optimal" : "Optimal", isPeak: true },
-      { a: tOptHi, b: hi, fill: "var(--ok)", op: 0.24, h: 11, label: de ? "groß / Reserve" : "large / reserve", isPeak: false },
+      { a: lo, b: tAnyMin, fill: "var(--fail-bg)", op: 1, h: 4, label: "", isPeak: false },
+      { a: tAnyMin, b: tOptLo, fill: "var(--warn)", op: 0.45, h: 8, label: de ? "knapp" : "tight", isPeak: false },
+      { a: tOptLo, b: tOptHi, fill: "var(--ok)", op: tSafeLo !== null ? 0.48 : 0.82, h: 16, label: "Optimal", isPeak: true },
+      { a: tOptHi, b: hi, fill: "var(--ok)", op: 0.22, h: 9, label: de ? "groß / Reserve" : "large / reserve", isPeak: false },
     ];
     zones.forEach((z, i) => {
       if (z.b <= z.a) return;
@@ -831,43 +822,55 @@
       out += `<rect class="tier-step" data-tier="${i}" x="${x0}" y="${zoneTop + zoneH - z.h}" width="${Math.max(0, x1 - x0)}" height="${z.h}" fill="${z.fill}" opacity="${z.op}" />`;
       if (z.isPeak && tSafeLo !== null) {
         const xs = X(tSafeLo);
-        out += `<rect class="opt-safe-core" x="${xs}" y="${zoneTop + zoneH - z.h}" width="${Math.max(2, x1 - xs)}" height="${z.h}" fill="var(--ok)" opacity="0.92" />`;
-        if (x1 - xs > 36) {
-          out += `<text x="${(xs + x1) / 2}" y="${zoneTop + zoneH - 6}" text-anchor="middle" font-size="9" font-weight="700" fill="var(--bg-surface)">${de ? "alle ✓" : "all ✓"}</text>`;
+        out += `<rect class="opt-safe-core" x="${xs}" y="${zoneTop + zoneH - z.h}" width="${Math.max(2, x1 - xs)}" height="${z.h}" fill="var(--ok)" opacity="0.9" />`;
+        if (x1 - xs > 34) {
+          out += `<text x="${(xs + x1) / 2}" y="${zoneTop + zoneH - 4.2}" text-anchor="middle" font-size="9" font-weight="700" fill="var(--bg-surface)">${de ? "alle ✓" : "all ✓"}</text>`;
         }
       }
       if (z.label && x1 - x0 > 30) {
-        const lColor = z.isPeak ? "var(--ok)" : "var(--ink-muted)";
+        const lColor = z.isPeak ? "var(--ok)" : "var(--ink-subtle)";
         const lWeight = z.isPeak ? "700" : "600";
-        out += `<text x="${(x0 + x1) / 2}" y="${zoneTop + zoneH + 13}" text-anchor="middle" font-size="10" font-weight="${lWeight}" fill="${lColor}">${z.label}</text>`;
+        out += `<text x="${(x0 + x1) / 2}" y="${zoneTop + zoneH + 11.5}" text-anchor="middle" font-size="9.5" font-weight="${lWeight}" fill="${lColor}">${z.label}</text>`;
       }
     });
 
-    // Clean zone boundary ticks (include font-safe start tick when in typical mode)
+    // Zone boundary ticks (leave clean space around the tactile tuner cap)
+    const curWord = state.customCheckActive
+      ? "Test"
+      : state.profile === "compact" ? (de ? "Kompakt" : "Compact")
+      : state.profile === "reader" ? (de ? "Viel-Leser" : "Reader") : "Normal";
+    const curLabel = `${curWord} ${fmt(cur, 1)} pt`;
+    const capW = Math.max(88, curLabel.length * 6.3 + 26);
+    const capX = Math.min(W - capW - 2, Math.max(2, xc - capW / 2));
+
     const tickDefs = tSafeLo !== null
       ? [[tAnyMin, tAnyMinNom, false], [tOptLo, tAllMinNom, false], [tSafeLo, tSafeLo, true], [tOptHi, tOptHiNom, false]]
       : [[tAnyMin, tAnyMinNom, false], [tOptLo, tAllMinNom, false], [tOptHi, tOptHiNom, false]];
     let lastTickX = -999;
     tickDefs.forEach(([v, shown, isSafe]) => {
       const x = X(v);
-      out += `<line x1="${x}" y1="${zoneTop - 2}" x2="${x}" y2="${zoneTop + zoneH + 2}" stroke="${isSafe ? "var(--ok)" : "var(--ink-muted)"}" stroke-width="${isSafe ? "1.5" : "1.25"}" />`;
-      if (Math.abs(x - xc) > 20 && Math.abs(x - lastTickX) > 24) {
-        out += `<text x="${x}" y="${zoneTop - 6}" text-anchor="middle" font-family="Consolas, monospace" font-size="9.5" font-weight="${isSafe ? "700" : "400"}" fill="${isSafe ? "var(--ok)" : "var(--ink-subtle)"}">${fmt(shown, 1)}</text>`;
+      out += `<line x1="${x}" y1="${zoneTop - 2}" x2="${x}" y2="${zoneTop + zoneH + 2}" stroke="${isSafe ? "var(--ok)" : "var(--ink-muted)"}" stroke-width="${isSafe ? "1.5" : "1.2"}" />`;
+      const outsideCap = x < capX - 10 || x > capX + capW + 10;
+      if (outsideCap && Math.abs(x - lastTickX) > 24) {
+        out += `<text x="${x}" y="${zoneTop - 5}" text-anchor="middle" font-family="Consolas, monospace" font-size="9" font-weight="${isSafe ? "700" : "400"}" fill="${isSafe ? "var(--ok)" : "var(--ink-subtle)"}">${fmt(shown, 1)}</text>`;
         lastTickX = x;
       }
     });
 
     if (!compact) {
-      out += `<text x="12" y="${zoneTop + 13}" font-size="11" font-weight="600" fill="var(--ink)">${de ? "Bereich" : "Range"}<tspan font-weight="400" font-size="9.5" fill="var(--ink-subtle)"> · ${de ? "Fließtext" : "body text"}</tspan></text>`;
+      out += `<text x="4" y="${zoneTop + 12}" font-size="11" font-weight="600" fill="var(--ink-muted)">${de ? "Bereich" : "Range"}</text>`;
     }
 
     // Subtle axis ticks + vertical grid
+    const ptLabelRight = compact ? xEnd : W - 6;
     for (let t = lo; t <= hi + 1e-9; t += step) {
       const x = X(t);
-      out += `<line x1="${x}" y1="${top - 4}" x2="${x}" y2="${top + rows.length * rowH}" stroke="var(--grid-line)" stroke-width="1" opacity="0.65" />`;
-      out += `<text x="${x}" y="${Hsvg - 12}" text-anchor="middle" font-family="Consolas, monospace" font-size="10" fill="var(--ink-subtle)">${fmt(t, 0)}</text>`;
+      out += `<line x1="${x}" y1="${top - 3}" x2="${x}" y2="${top + rows.length * rowH}" stroke="var(--grid-line)" stroke-width="1" opacity="0.65" />`;
+      if (ptLabelRight - x > 38) {
+        out += `<text x="${x}" y="${Hsvg - 8}" text-anchor="middle" font-family="Consolas, monospace" font-size="9.5" fill="var(--ink-subtle)">${fmt(t, 0)}</text>`;
+      }
     }
-    out += `<text x="${xEnd}" y="${Hsvg - 1}" text-anchor="end" font-size="9.5" fill="var(--ink-subtle)">pt (UI)</text>`;
+    out += `<text x="${ptLabelRight}" y="${Hsvg - 8}" text-anchor="end" font-size="9.5" fill="var(--ink-subtle)">pt (UI)</text>`;
 
     rows.forEach((r, i) => {
       const y0 = top + i * rowH;
@@ -882,46 +885,39 @@
         ? (r.band ? (de ? "Komfort ✓" : "comfort ✓") : (de ? "erfüllt ✓" : "met ✓"))
         : minMet ? (de ? "Minimum ✓" : "minimum ✓") : (de ? "zu klein" : "too small");
 
-      const lx = compact ? padL : 12;
-      const ly = compact ? y0 + 13 : by + 10;
+      const lx = compact ? padL : 4;
+      const ly = compact ? y0 + 12 : by + 8.5;
       out += `<text x="${lx}" y="${ly}" font-size="11" font-weight="600" fill="var(--ink)">${r.name}<tspan font-weight="400" font-size="9.5" fill="var(--ink-subtle)"> · ${r.ref}</tspan></text>`;
-      if (compact) {
-        out += `<text x="${xEnd}" y="${ly}" text-anchor="end" font-size="10" font-weight="600" fill="var(--${status === "warn" ? "warn" : status})">${statusText}</text>`;
-      }
+      out += `<text x="${compact ? xEnd : W - 6}" y="${ly}" text-anchor="end" font-size="10" font-weight="600" fill="var(--${status === "warn" ? "warn" : status})">${statusText}</text>`;
 
       out += `<rect x="${padL}" y="${by}" width="${Math.max(0, xMin - padL)}" height="${barH}" fill="var(--fail-bg)" />`;
-      out += `<rect x="${xMin}" y="${by}" width="${Math.max(0, xEnd - xMin)}" height="${barH}" fill="var(--ok)" opacity="0.24" />`;
+      out += `<rect x="${xMin}" y="${by}" width="${Math.max(0, xEnd - xMin)}" height="${barH}" fill="var(--ok)" opacity="0.22" />`;
       if (r.band) {
         if (r.band[1]) {
-          // Bounded comfort range (ISO / ANSI): subtle tint + crisp outline so it never competes with the Optimal peak
-          out += `<rect x="${xB0}" y="${by}" width="${Math.max(2, xB1 - xB0)}" height="${barH}" fill="var(--ok)" fill-opacity="0.14" stroke="var(--ok)" stroke-width="1.5" />`;
+          out += `<rect x="${xB0}" y="${by}" width="${Math.max(2, xB1 - xB0)}" height="${barH}" fill="var(--ok)" fill-opacity="0.14" stroke="var(--ok)" stroke-width="1.4" />`;
         } else {
-          // Open reserve threshold (Legge older eyes 18'): clean dashed marker instead of dark-green block
-          out += `<line x1="${xB0}" y1="${by - 2.5}" x2="${xB0}" y2="${by + barH + 2.5}" stroke="var(--ok)" stroke-width="1.5" stroke-dasharray="2 2" />`;
+          out += `<line x1="${xB0}" y1="${by - 2}" x2="${xB0}" y2="${by + barH + 2}" stroke="var(--ok)" stroke-width="1.4" stroke-dasharray="2 2" />`;
         }
       }
-      out += `<line x1="${xMin}" y1="${by - 2.5}" x2="${xMin}" y2="${by + barH + 2.5}" stroke="var(--ink-muted)" stroke-width="1.4" />`;
-      out += `<circle cx="${xc}" cy="${by + barH / 2}" r="4.2" fill="var(--${status === "warn" ? "warn" : status})" stroke="var(--bg-surface)" stroke-width="1.5" />`;
+      out += `<line x1="${xMin}" y1="${by - 2}" x2="${xMin}" y2="${by + barH + 2}" stroke="var(--ink-muted)" stroke-width="1.3" />`;
+      out += `<circle cx="${xc}" cy="${by + barH / 2}" r="3.8" fill="var(--${status === "warn" ? "warn" : status})" stroke="var(--bg-surface)" stroke-width="1.4" />`;
       if (!compact) {
         const t1 = `${fmt(pt(r.min), 1)}`;
-        out += `<text x="${xMin}" y="${by + barH + 12}" text-anchor="middle" font-family="Consolas, monospace" font-size="9" fill="var(--ink-subtle)">${t1}</text>`;
+        out += `<text x="${xMin}" y="${by + barH + 10}" text-anchor="middle" font-family="Consolas, monospace" font-size="8.5" fill="var(--ink-subtle)">${t1}</text>`;
         if (r.band && r.bandLabel) {
           const bx = r.band[1] ? (xB0 + xB1) / 2 : xB0 + 4;
-          out += `<text x="${bx}" y="${by - 3}" text-anchor="${r.band[1] ? "middle" : "start"}" font-size="9" fill="var(--ok)">${r.bandLabel}</text>`;
+          out += `<text x="${bx}" y="${by - 2.5}" text-anchor="${r.band[1] ? "middle" : "start"}" font-size="8.5" fill="var(--ok)">${r.bandLabel}</text>`;
         }
       }
     });
 
-    // Current size marker across all rows (single crisp indicator — font safety lives directly inside the green Optimal peak)
-    out += `<line x1="${xc}" y1="${zoneTop - 4}" x2="${xc}" y2="${top + rows.length * rowH - 4}" stroke="var(--signal)" stroke-width="2" />`;
-    const curWord = state.mode !== "recommend" ? (de ? "Deine Größe" : "Your size")
-      : state.profile === "compact" ? (de ? "Kompakt" : "Compact")
-      : state.profile === "reader" ? (de ? "Viel-Leser" : "Heavy reader") : (de ? "Normal" : "Normal");
-    const curLabel = `${curWord}: ${fmt(cur, 1)} pt`;
-    const anchor = xc > W * 0.72 ? "end" : xc < W * 0.28 ? "start" : "middle";
-    out += `<text x="${xc}" y="15" text-anchor="${anchor}" font-size="11.5" font-weight="600" fill="var(--signal-ink)">${curLabel}</text>`;
+    // Tactile Braun tuner needle + draggable fader cap (self-explanatory affordance)
+    out += `<line x1="${xc}" y1="20" x2="${xc}" y2="${top + rows.length * rowH - 3}" stroke="var(--signal)" stroke-width="2" />`;
+    out += `<polygon points="${xc - 4.5},19 ${xc + 4.5},19 ${xc},24.5" fill="var(--signal)" />`;
+    out += `<rect x="${capX}" y="2" width="${capW}" height="18" rx="2.5" fill="var(--signal)" />`;
+    out += `<text x="${capX + capW / 2}" y="14.5" text-anchor="middle" font-family="Consolas, monospace" font-size="10.5" font-weight="700" fill="#FFFFFF">‹ ${curLabel} ›</text>`;
 
-    // Hover read-out (distinguishes Optimal median vs. Optimal safe-for-all-fonts)
+    // Hover read-out
     const hoverZones = tSafeLo !== null
       ? [
           { a: lo, b: tAnyMin, label: "" },
@@ -933,49 +929,23 @@
       : zones.map((z) => ({ a: z.a, b: z.b, label: z.label }));
 
     out += `<g id="ens-hover" style="display:none" pointer-events="none">
-      <line id="ens-hover-line" y1="${zoneTop - 4}" y2="${top + rows.length * rowH - 4}" stroke="var(--ink)" stroke-width="1" stroke-dasharray="3 3" opacity="0.7" />
-      <rect id="ens-hover-bg" y="${top + rows.length * rowH - 2}" height="20" rx="3" fill="var(--bg-surface)" stroke="var(--border)" />
-      <text id="ens-hover-text" y="${top + rows.length * rowH + 12}" font-family="Consolas, monospace" font-size="11" fill="var(--ink)"></text>
+      <line id="ens-hover-line" y1="${zoneTop - 2}" y2="${top + rows.length * rowH - 3}" stroke="var(--ink)" stroke-width="1" stroke-dasharray="3 3" opacity="0.65" />
+      <rect id="ens-hover-bg" y="${top + rows.length * rowH - 1}" height="19" rx="3" fill="var(--bg-surface)" stroke="var(--border)" />
+      <text id="ens-hover-text" y="${top + rows.length * rowH + 12}" font-family="Consolas, monospace" font-size="10.5" fill="var(--ink)"></text>
     </g>`;
     svg.innerHTML = out;
     svg._ens = {
       lo, hi, padL, barW, W,
       pxPerPt: res.font_css_px / res.pt_ui,
+      physPerPt: res.pt_physical / res.pt_ui,
       devPerPt: res.font_dev_px / res.pt_ui,
+      xMmPerPt: res.x_height_mm / res.pt_ui,
+      capMmPerPt: res.cap_height_mm / res.pt_ui,
       zones: hoverZones,
     };
-    bindEnsembleHover(svg, de);
+    bindSpectrumInteraction(svg, de);
 
-    // Simplified unified horizontal legend (one unmistakable Optimal peak + font-safe core in typical mode)
-    const leg = $("ensemble-legend");
-    if (leg) {
-      const item = (cls, label, tip) =>
-        `<span class="lg-item" title="${tip}"><i class="sw ${cls}"></i><span>${label}</span></span>`;
-      const optItems = tSafeLo !== null
-        ? (de
-          ? item("sw-optimal-mid", "Optimal (Mitte)", "13′ x bis 22′ H für durchschnittliche Schriften (Segoe UI, Arial)")
-            + item("sw-optimal", "Alle Schriften sicher", "Schnittmenge: selbst kleine Alltagsschriften (Times, Calibri) erfüllen DIN 1450")
-          : item("sw-optimal-mid", "Optimal (median)", "13′ x to 22′ H for typical fonts (Segoe UI, Arial)")
-            + item("sw-optimal", "Safe for all fonts", "Intersection: even small everyday fonts (Times, Calibri) meet DIN 1450"))
-        : (de
-          ? item("sw-optimal", "Optimal", "13′ x bis 22′ H — 100 % Lesetempo, alle Normen, gute Übersicht")
-          : item("sw-optimal", "Optimal", "13′ x to 22′ H — 100% reading speed, all standards met, high density"));
-      leg.innerHTML = de
-        ? item("sw-fail", "Zu klein", "Unter dem Mindestwert — bremst das Lesetempo")
-          + item("sw-partial", "Knapp", "Zwischen erstem Minimum und DIN 1450")
-          + optItems
-          + item("sw-legible", "Lesbar / Reserve", "Norm erfüllt; rechts vom Optimalbereich = Reserve für müde/ältere Augen")
-          + item("sw-pref", "Norm-Komfortband", "Von ISO / ANSI genannter Komfortbereich")
-          + item("sw-cur", curWord, "Aktuell gewählte Schriftgröße")
-        : item("sw-fail", "Too small", "Below minimum — slows reading down")
-          + item("sw-partial", "Tight", "Between first minimum and DIN 1450")
-          + optItems
-          + item("sw-legible", "Legible / Reserve", "Minimum met; above Optimal = reserve for tired or older eyes")
-          + item("sw-pref", "Standard band", "Comfort range defined by ISO / ANSI")
-          + item("sw-cur", curWord, "Currently selected font size");
-    }
-
-    // Optimal-first summary (highlights font-safe intersection when in typical mode)
+    // Full prose summary inside the expandable detail drawer
     const pxPerPt = res.font_css_px / res.pt_ui;
     const olderPt = pt(18.0);
     const upper = pt(120.0);
@@ -993,19 +963,68 @@
     }
   }
 
-  // Mouse/touch over the norms chart: show pt, CSS px and panel px at that position.
-  function bindEnsembleHover(svg, de) {
-    if (svg.dataset.hoverBound) { svg._hoverDe = de; return; }
-    svg.dataset.hoverBound = "1";
+  function convertPtToCurrentUnit(ptVal, ens) {
+    switch (state.check_unit) {
+      case "css_px": return Math.round(ptVal * ens.pxPerPt * 2) / 2;
+      case "phys_pt": return Math.round(ptVal * ens.physPerPt * 10) / 10;
+      case "dev_px": return Math.round(ptVal * ens.devPerPt * 2) / 2;
+      case "x_mm": return Math.round(ptVal * ens.xMmPerPt * 20) / 20;
+      case "cap_mm": return Math.round(ptVal * ens.capMmPerPt * 20) / 20;
+      default: return Math.round(ptVal * 10) / 10;
+    }
+  }
+
+  function bindSpectrumInteraction(svg, de) {
     svg._hoverDe = de;
-    const hide = () => { const g = svg.querySelector("#ens-hover"); if (g) g.style.display = "none"; };
-    const move = (ev) => {
-      const e = svg._ens, g = svg.querySelector("#ens-hover");
-      if (!e || !g) return;
+    if (svg.dataset.hoverBound) return;
+    svg.dataset.hoverBound = "1";
+
+    const hideHover = () => {
+      const g = svg.querySelector("#ens-hover");
+      if (g) g.style.display = "none";
+    };
+
+    const svgPoint = (ev) => {
       const ctm = svg.getScreenCTM();
-      if (!ctm) return;
-      const pnt = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(ctm.inverse());
-      if (pnt.x < e.padL || pnt.x > e.padL + e.barW) { hide(); return; }
+      if (!ctm) return null;
+      return new DOMPoint(ev.clientX, ev.clientY).matrixTransform(ctm.inverse());
+    };
+
+    const scrubAt = (ev) => {
+      const e = svg._ens;
+      const pnt = svgPoint(ev);
+      if (!e || !pnt || e.barW <= 0) return;
+      const clampedX = Math.min(e.padL + e.barW, Math.max(e.padL, pnt.x));
+      const ptv = Math.max(1, e.lo + ((clampedX - e.padL) / e.barW) * (e.hi - e.lo));
+      const converted = Math.max(0.5, convertPtToCurrentUnit(ptv, e));
+      state.customCheckActive = true;
+      state.check_value = converted;
+      $("input-check-value").value = converted;
+      recomputeCheckOnly();
+    };
+
+    svg.addEventListener("pointerdown", (ev) => {
+      if (ev.button !== 0 && ev.pointerType === "mouse") return;
+      const e = svg._ens;
+      const pnt = svgPoint(ev);
+      if (!e || !pnt) return;
+      if (pnt.x < e.padL - 20 || pnt.x > e.padL + e.barW + 20) return;
+      state.dragPointerId = ev.pointerId;
+      state.dragAxisLock = { lo: e.lo, hi: e.hi };
+      try { svg.setPointerCapture(ev.pointerId); } catch (_) { /* ignore */ }
+      hideHover();
+      scrubAt(ev);
+    });
+
+    svg.addEventListener("pointermove", (ev) => {
+      if (state.dragPointerId === ev.pointerId) {
+        scrubAt(ev);
+        return;
+      }
+      const e = svg._ens, g = svg.querySelector("#ens-hover");
+      const pnt = svgPoint(ev);
+      if (!e || !g || !pnt) return;
+      if (pnt.x < e.padL || pnt.x > e.padL + e.barW) { hideHover(); return; }
       const ptv = e.lo + ((pnt.x - e.padL) / e.barW) * (e.hi - e.lo);
       const z = e.zones.find((zz) => ptv >= zz.a && ptv < zz.b);
       const tier = z && z.label ? ` · ${z.label}` : (z ? (svg._hoverDe ? " · zu klein" : " · too small") : "");
@@ -1018,16 +1037,29 @@
       const bx = Math.min(e.W - w - 2, Math.max(2, pnt.x - w / 2));
       bg.setAttribute("x", bx); bg.setAttribute("width", w);
       t.setAttribute("x", bx + 6);
+    });
+
+    const endDrag = (ev) => {
+      if (state.dragPointerId !== ev.pointerId) return;
+      state.dragPointerId = null;
+      state.dragAxisLock = null;
+      try { svg.releasePointerCapture(ev.pointerId); } catch (_) { /* ignore */ }
+      if (state.lastCheck) renderInlineCheck(state.lastCheck);
     };
-    svg.addEventListener("pointermove", move);
-    svg.addEventListener("pointerdown", move);
-    svg.addEventListener("pointerleave", hide);
+
+    svg.addEventListener("pointerup", endDrag);
+    svg.addEventListener("pointercancel", endDrag);
+    svg.addEventListener("pointerleave", () => {
+      if (state.dragPointerId === null) hideHover();
+    });
   }
 
   function renderAudit(evaluations) {
     const grid = $("audit-grid");
     grid.innerHTML = "";
+    let passCount = 0;
     evaluations.forEach((ev) => {
+      if (ev.status === "pass") passCount++;
       const card = document.createElement("div");
       card.className = "audit-item";
       const refTag = ev.reference === "x_height" ? "x" : "H";
@@ -1040,6 +1072,10 @@
       `;
       grid.appendChild(card);
     });
+    const countEl = $("audit-pass-count");
+    if (countEl && evaluations.length > 0) {
+      countEl.textContent = `(${passCount}/${evaluations.length} ✓)`;
+    }
   }
 
   function renderCompare(rows) {
@@ -1048,7 +1084,7 @@
     const r0 = rows[0];
     $("live-ppi-badge").textContent = `${fmt(r0.ppi_native, 1)} PPI`;
     $("compare-summary").textContent =
-      `${fmt(state.diagonal_in, 0)}″ · ${state.width_px}×${state.height_px} (${fmt(r0.ppi_native, 1)} PPI) · ${Math.round(r0.scale_factor * 100)} % · D = ${fmt(r0.distance_cm, 0)} cm · ${r0.font_name}`;
+      `${fmt(state.diagonal_in, 0)}″ · ${state.width_px}×${state.height_px} (${fmt(r0.ppi_native, 1)} PPI) · ${Math.round(r0.scale_factor * 100)} % · D = ${fmt(r0.distance_cm, 0)} cm · ${state.font_name}`;
 
     const tbody = $("compare-tbody");
     tbody.innerHTML = "";
@@ -1068,20 +1104,39 @@
       `;
       tbody.appendChild(trEl);
     });
+
+    const bodyRow = rows.find((r) => r.preset_id === "din1450_body") || r0;
+    renderGeometrySVG(bodyRow);
+  }
+
+  async function recomputeCheckOnly() {
+    const payload = buildPayload();
+    try {
+      if (!hasPyWebView() && hasLocalEngine() && typeof window.FontSizeEngine.check === "function") {
+        const res = window.FontSizeEngine.check(payload);
+        renderInlineCheck(res);
+        return;
+      }
+      const res = await apiCall("check", payload);
+      renderInlineCheck(res);
+    } catch (err) {
+      console.error("Check calculation error:", err);
+    }
   }
 
   async function recompute() {
     const payload = buildPayload();
     try {
-      if (state.mode === "recommend") {
-        const bundle = await apiCall("recommend", payload);
-        renderRecommend(bundle);
-      } else if (state.mode === "check") {
-        const res = await apiCall("check", payload);
-        renderCheck(res);
-      } else {
+      if (state.mode === "compare") {
         const rows = await apiCall("compare", payload);
         renderCompare(rows);
+        return;
+      }
+      const bundle = await apiCall("recommend", payload);
+      renderRecommend(bundle);
+      if (state.customCheckActive) {
+        const chk = await apiCall("check", buildPayload());
+        renderInlineCheck(chk);
       }
     } catch (err) {
       console.error("Calculation error:", err);
@@ -1101,24 +1156,39 @@
   }
 
   function rerenderCached() {
-    if (state.mode === "recommend" && state.lastRecommend) renderRecommend(state.lastRecommend);
-    else if (state.mode === "check" && state.lastCheck) renderCheck(state.lastCheck);
-    else if (state.mode === "compare" && state.lastCompare) renderCompare(state.lastCompare);
+    if (state.mode === "compare") {
+      if (state.lastCompare) renderCompare(state.lastCompare);
+      return;
+    }
+    if (state.lastRecommend) renderRecommend(state.lastRecommend);
+    if (state.customCheckActive && state.lastCheck) renderInlineCheck(state.lastCheck);
   }
 
   function wireEvents() {
-    // Top mode tabs
     document.querySelectorAll("[data-mode]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        state.mode = btn.dataset.mode;
-        document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("active", b === btn));
+        const m = btn.dataset.mode;
+        if (m === "check") {
+          state.mode = "recommend";
+          state.customCheckActive = true;
+          updateModeVisibility();
+          $("input-check-value").focus();
+          $("input-check-value").select();
+          recompute();
+          return;
+        }
+        state.mode = m;
         updateModeVisibility();
-        if (state.mode === "check") renderCheckPresets();
         recompute();
       });
     });
 
-    // Language switch
+    $("btn-reset-check").addEventListener("click", () => {
+      state.customCheckActive = false;
+      if (state.lastRecommend) renderRecommend(state.lastRecommend);
+      else recompute();
+    });
+
     document.querySelectorAll("[data-lang]").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.lang = btn.dataset.lang;
@@ -1130,16 +1200,15 @@
       });
     });
 
-    // Profile: Normal vs. Heavy reader
     document.querySelectorAll("[data-profile]").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.profile = btn.dataset.profile;
+        state.customCheckActive = false;
         localStorage.setItem("fontsize-profile", state.profile);
         if (state.lastRecommend) renderRecommend(state.lastRecommend);
       });
     });
 
-    // Theme switch (Auto / Light / Dark)
     document.querySelectorAll("[data-theme-pref]").forEach((btn) => {
       btn.addEventListener("click", () => applyTheme(btn.dataset.themePref));
     });
@@ -1147,7 +1216,6 @@
       if (state.themePref === "auto") applyTheme("auto");
     });
 
-    // Re-draw SVGs on viewport width change
     let resizeTimer = null;
     let lastWidth = window.innerWidth;
     window.addEventListener("resize", () => {
@@ -1156,19 +1224,9 @@
         if (window.innerWidth === lastWidth) return;
         lastWidth = window.innerWidth;
         rerenderCached();
-      }, 150);
+      }, 120);
     });
 
-    // Clickable recommendation cards
-    document.querySelectorAll("[data-role]").forEach((card) => {
-      card.addEventListener("click", () => {
-        state.activeRole = card.dataset.role;
-        document.querySelectorAll("[data-role]").forEach((c) => c.classList.toggle("active", c === card));
-        if (state.lastRecommend) renderRecommend(state.lastRecommend);
-      });
-    });
-
-    // Step 1: Diagonal
     $("input-diagonal").addEventListener("input", (e) => {
       const v = parseFloat(e.target.value);
       if (v > 3) {
@@ -1186,7 +1244,6 @@
       });
     });
 
-    // Step 1: Resolution
     $("input-resolution").addEventListener("change", (e) => {
       state.res_preset = e.target.value;
       const isCustom = state.res_preset === "custom";
@@ -1211,7 +1268,6 @@
       if (v >= 240) { state.height_px = v; recompute(); }
     });
 
-    // Step 1: OS Scale
     document.querySelectorAll("[data-scale]").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.scale_factor = parseFloat(btn.dataset.scale);
@@ -1220,7 +1276,6 @@
       });
     });
 
-    // Step 2: Distance
     $("input-distance").addEventListener("input", (e) => {
       const v = parseFloat(e.target.value);
       if (v >= 10) {
@@ -1235,11 +1290,7 @@
       recompute();
     });
 
-    // Step 3: Font (synced between sidebar and Check mode panel)
     $("input-font").addEventListener("change", (e) => selectFontById(e.target.value));
-    if ($("input-check-font")) {
-      $("input-check-font").addEventListener("change", (e) => selectFontById(e.target.value));
-    }
 
     $("btn-pick-font").addEventListener("click", async () => {
       if (hasPyWebView()) {
@@ -1271,28 +1322,26 @@
       });
     }
 
-    // Check mode inputs (front-and-center in right panel)
     $("input-check-value").addEventListener("input", (e) => {
       const v = parseFloat(e.target.value);
       if (v > 0) {
+        state.customCheckActive = true;
         state.check_value = v;
-        syncCheckRange();
-        recompute();
+        recomputeCheckOnly();
       }
     });
-    $("range-check-value").addEventListener("input", (e) => {
-      state.check_value = parseFloat(e.target.value);
-      $("input-check-value").value = state.check_value;
-      syncCheckRange();
-      recompute();
-    });
     $("input-check-unit").addEventListener("change", (e) => {
+      const prevRes = state.customCheckActive ? state.lastCheck : null;
       state.check_unit = e.target.value;
-      renderCheckPresets();
-      recompute();
+      if (prevRes) {
+        state.check_value = valueForUnitFromResult(prevRes, state.check_unit);
+        $("input-check-value").value = state.check_value;
+        recomputeCheckOnly();
+      } else if (state.lastRecommend) {
+        renderRecommend(state.lastRecommend);
+      }
     });
 
-    // Fine-tuning: Visus, Lighting, Ratios, K_LV
     $("input-visus").addEventListener("input", (e) => {
       const v = parseFloat(e.target.value);
       if (v > 0.05) { state.visus = v; syncVisusChips(); recompute(); }
@@ -1325,16 +1374,20 @@
       recompute();
     });
 
-    // Jump from Recommend card explainer to Standards & Sources guide
-    $("btn-jump-guide").addEventListener("click", async () => {
-      state.mode = "compare";
-      document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("active", b.dataset.mode === "compare"));
-      updateModeVisibility();
-      await recompute();
-      $("standards-guide").scrollIntoView({ behavior: "smooth", block: "start" });
+    // Re-evaluate DPR honesty if browser zoom changes
+    window.addEventListener("resize", () => {
+      if (state.mode !== "compare" && state.lastRecommend && !state.customCheckActive) {
+        const dpr = window.devicePixelRatio || 1;
+        const scaleMatches = Math.abs(dpr - state.scale_factor) < 0.06;
+        const resMatches = !window.screen
+          || (Math.abs(window.screen.width * dpr - state.width_px) <= 80
+              && Math.abs(window.screen.height * dpr - state.height_px) <= 80);
+        $("specimen-honesty-meta").textContent = scaleMatches && resMatches
+          ? tr("specimen_honest_match")
+          : tr("specimen_honest_diff");
+      }
     });
 
-    // Open external reference links in the user's real default browser inside pywebview
     document.querySelectorAll("a.ext-link").forEach((link) => {
       link.addEventListener("click", (e) => {
         if (hasPyWebView()) {
