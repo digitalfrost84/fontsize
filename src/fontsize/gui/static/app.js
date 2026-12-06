@@ -409,17 +409,26 @@
     if (optLine && bundle.body && reserve.body) {
       const de = state.lang === "de";
       const loPt = bundle.body.pt_ui;
-      const hiPt = Math.max(loPt, reserve.body.pt_ui);
-      const loPx = bundle.body.font_css_px;
-      const hiPx = Math.max(loPx, reserve.body.font_css_px);
-      const label = de ? "Optimaler Fließtext-Bereich:" : "Optimal body-text range:";
-      const ptText = Math.abs(hiPt - loPt) < 0.05
-        ? `${fmt(loPt, 1)}\u00A0pt`
-        : `${fmt(loPt, 1)}\u2060–\u2060${fmt(hiPt, 1)}\u00A0pt`;
-      const pxText = Math.abs(hiPx - loPx) < 0.5
-        ? `${fmt(loPx, 0)}\u00A0px`
-        : `${fmt(loPx, 0)}\u2060–\u2060${fmt(hiPx, 0)}\u00A0px`;
-      optLine.innerHTML = `<span class="opt-dot"></span><span>${label}</span> <strong>${ptText}</strong> <span>(${pxText} CSS)</span>`;
+      const hiPt = Math.max(loPt * 1.15, reserve.body.pt_ui);
+      const pxPerPt = bundle.body.font_css_px / bundle.body.pt_ui;
+      const fmtRng = (a, b, unit, d = 1) => Math.abs(b - a) < (d === 0 ? 0.5 : 0.05)
+        ? `${fmt(a, d)}\u00A0${unit}`
+        : `${fmt(a, d)}\u2060–\u2060${fmt(b, d)}\u00A0${unit}`;
+      if (isTypical) {
+        const minTypicalX = Math.min(...TYPICAL_FONT_IDS.map((id) => {
+          const f = state.fonts.find((x) => x.id === id);
+          return f ? f.x_ratio : 0.5;
+        }));
+        const safeLoPt = Math.min(hiPt, loPt * (bundle.body.x_ratio / minTypicalX));
+        const optLbl = de ? "Optimal (Mitte):" : "Optimal (median):";
+        const safeLbl = de ? "Alle Schriften sicher (inkl. Times/Calibri):" : "Safe for all common fonts (incl. Times/Calibri):";
+        optLine.innerHTML =
+          `<span class="opt-dot"></span><span>${optLbl}</span> <strong>${fmtRng(loPt, hiPt, "pt")}</strong> <span>(${fmtRng(loPt * pxPerPt, hiPt * pxPerPt, "px", 0)})</span>`
+          + `<span class="opt-safe-pill"><span>${safeLbl}</span> <strong>${fmtRng(safeLoPt, hiPt, "pt")}</strong> <span>(${fmtRng(safeLoPt * pxPerPt, hiPt * pxPerPt, "px", 0)})</span></span>`;
+      } else {
+        const label = de ? "Optimaler Fließtext-Bereich:" : "Optimal body-text range:";
+        optLine.innerHTML = `<span class="opt-dot"></span><span>${label}</span> <strong>${fmtRng(loPt, hiPt, "pt")}</strong> <span>(${fmtRng(loPt * pxPerPt, hiPt * pxPerPt, "px", 0)} CSS)</span>`;
+      }
     }
 
     let activeSpread = null;
@@ -762,6 +771,19 @@
     const tResEnd = Math.max(tOptHi, pt(H(30)));
     allPts.push(tResEnd);
 
+    // Option 3: In "Common typefaces" mode, compute the font-safe intersection inside Optimal
+    // where even small everyday fonts (Times New Roman, Calibri) meet DIN 1450 body >= 13' x.
+    const isTypical = state.font_id === "typical";
+    let tSafeLo = null;
+    if (isTypical) {
+      const minTypicalX = Math.min(...TYPICAL_FONT_IDS.map((id) => {
+        const f = state.fonts.find((x) => x.id === id);
+        return f ? f.x_ratio : 0.5;
+      }));
+      const cand = tAllMinNom * (res.x_ratio / minTypicalX);
+      if (cand > tOptLo && cand < tOptHi) tSafeLo = cand;
+    }
+
     const span = Math.max(...allPts) - Math.min(...allPts);
     const step = span > 24 ? 4 : span > 12 ? 2 : 1;
     const lo = Math.max(0, Math.floor((Math.min(...allPts) - span * 0.15) / step) * step);
@@ -784,24 +806,36 @@
     const xc = X(cur);
 
     let out = "";
-    // Subtle vertical Optimal column linking the top peak with the 4 norm rows below
+    // Vertical Optimal backdrop column across the 4 norm rows (with intensified font-safe core in typical mode)
     const xOpt0 = X(tOptLo);
     const xOpt1 = X(tOptHi);
-    out += `<rect x="${xOpt0}" y="${top - 4}" width="${Math.max(2, xOpt1 - xOpt0)}" height="${rows.length * rowH + 2}" fill="var(--ok)" opacity="0.06" />`;
-    out += `<line x1="${xOpt0}" y1="${top - 4}" x2="${xOpt0}" y2="${top + rows.length * rowH - 2}" stroke="var(--ok)" stroke-width="1" stroke-dasharray="3 3" opacity="0.22" />`;
-    out += `<line x1="${xOpt1}" y1="${top - 4}" x2="${xOpt1}" y2="${top + rows.length * rowH - 2}" stroke="var(--ok)" stroke-width="1" stroke-dasharray="3 3" opacity="0.22" />`;
+    out += `<rect x="${xOpt0}" y="${top - 4}" width="${Math.max(2, xOpt1 - xOpt0)}" height="${rows.length * rowH + 2}" fill="var(--ok)" opacity="0.05" />`;
+    out += `<line x1="${xOpt0}" y1="${top - 4}" x2="${xOpt0}" y2="${top + rows.length * rowH - 2}" stroke="var(--ok)" stroke-width="1" stroke-dasharray="3 3" opacity="0.2" />`;
+    if (tSafeLo !== null) {
+      const xSafe0 = X(tSafeLo);
+      out += `<rect x="${xSafe0}" y="${top - 4}" width="${Math.max(2, xOpt1 - xSafe0)}" height="${rows.length * rowH + 2}" fill="var(--ok)" opacity="0.09" />`;
+      out += `<line x1="${xSafe0}" y1="${top - 4}" x2="${xSafe0}" y2="${top + rows.length * rowH - 2}" stroke="var(--ok)" stroke-width="1.15" stroke-dasharray="3 2" opacity="0.45" />`;
+    }
+    out += `<line x1="${xOpt1}" y1="${top - 4}" x2="${xOpt1}" y2="${top + rows.length * rowH - 2}" stroke="var(--ok)" stroke-width="1" stroke-dasharray="3 3" opacity="0.3" />`;
 
-    // 4-zone Optimal-Peak strip: low red/amber left -> tall rich green Optimal peak -> calmer light green Reserve right
+    // 4-zone Optimal-Peak strip: low red/amber left -> tall green Optimal peak -> calmer light green Reserve right
     const zones = [
       { a: lo, b: tAnyMin, fill: "var(--fail-bg)", op: 1, h: 5, label: "", isPeak: false },
       { a: tAnyMin, b: tOptLo, fill: "var(--warn)", op: 0.5, h: 9, label: de ? "knapp" : "tight", isPeak: false },
-      { a: tOptLo, b: tOptHi, fill: "var(--ok)", op: 0.85, h: 20, label: de ? "Optimal" : "Optimal", isPeak: true },
+      { a: tOptLo, b: tOptHi, fill: "var(--ok)", op: tSafeLo !== null ? 0.48 : 0.85, h: 20, label: de ? "Optimal" : "Optimal", isPeak: true },
       { a: tOptHi, b: hi, fill: "var(--ok)", op: 0.24, h: 11, label: de ? "groß / Reserve" : "large / reserve", isPeak: false },
     ];
     zones.forEach((z, i) => {
       if (z.b <= z.a) return;
       const x0 = X(z.a), x1 = X(z.b);
       out += `<rect class="tier-step" data-tier="${i}" x="${x0}" y="${zoneTop + zoneH - z.h}" width="${Math.max(0, x1 - x0)}" height="${z.h}" fill="${z.fill}" opacity="${z.op}" />`;
+      if (z.isPeak && tSafeLo !== null) {
+        const xs = X(tSafeLo);
+        out += `<rect class="opt-safe-core" x="${xs}" y="${zoneTop + zoneH - z.h}" width="${Math.max(2, x1 - xs)}" height="${z.h}" fill="var(--ok)" opacity="0.92" />`;
+        if (x1 - xs > 36) {
+          out += `<text x="${(xs + x1) / 2}" y="${zoneTop + zoneH - 6}" text-anchor="middle" font-size="9" font-weight="700" fill="var(--bg-surface)">${de ? "alle ✓" : "all ✓"}</text>`;
+        }
+      }
       if (z.label && x1 - x0 > 30) {
         const lColor = z.isPeak ? "var(--ok)" : "var(--ink-muted)";
         const lWeight = z.isPeak ? "700" : "600";
@@ -809,13 +843,16 @@
       }
     });
 
-    // Clean zone boundary ticks (skip tick number if it overlaps directly with the orange current-value label)
+    // Clean zone boundary ticks (include font-safe start tick when in typical mode)
+    const tickDefs = tSafeLo !== null
+      ? [[tAnyMin, tAnyMinNom, false], [tOptLo, tAllMinNom, false], [tSafeLo, tSafeLo, true], [tOptHi, tOptHiNom, false]]
+      : [[tAnyMin, tAnyMinNom, false], [tOptLo, tAllMinNom, false], [tOptHi, tOptHiNom, false]];
     let lastTickX = -999;
-    [[tAnyMin, tAnyMinNom], [tOptLo, tAllMinNom], [tOptHi, tOptHiNom]].forEach(([v, shown]) => {
+    tickDefs.forEach(([v, shown, isSafe]) => {
       const x = X(v);
-      out += `<line x1="${x}" y1="${zoneTop - 2}" x2="${x}" y2="${zoneTop + zoneH + 2}" stroke="var(--ink-muted)" stroke-width="1.25" />`;
-      if (Math.abs(x - xc) > 22 && Math.abs(x - lastTickX) > 26) {
-        out += `<text x="${x}" y="${zoneTop - 6}" text-anchor="middle" font-family="Consolas, monospace" font-size="9.5" fill="var(--ink-subtle)">${fmt(shown, 1)}</text>`;
+      out += `<line x1="${x}" y1="${zoneTop - 2}" x2="${x}" y2="${zoneTop + zoneH + 2}" stroke="${isSafe ? "var(--ok)" : "var(--ink-muted)"}" stroke-width="${isSafe ? "1.5" : "1.25"}" />`;
+      if (Math.abs(x - xc) > 20 && Math.abs(x - lastTickX) > 24) {
+        out += `<text x="${x}" y="${zoneTop - 6}" text-anchor="middle" font-family="Consolas, monospace" font-size="9.5" font-weight="${isSafe ? "700" : "400"}" fill="${isSafe ? "var(--ok)" : "var(--ink-subtle)"}">${fmt(shown, 1)}</text>`;
         lastTickX = x;
       }
     });
@@ -875,31 +912,26 @@
       }
     });
 
-    // Clear translucent range band + bracket when using median ("typical fonts") mode
-    if (fontSpread && fontSpread[1] > fontSpread[0]) {
-      const sx0 = X(fontSpread[0]);
-      const sx1 = X(fontSpread[1]);
-      const bandTop = zoneTop - 4;
-      const bandBot = top + rows.length * rowH - 4;
-      const bandH = bandBot - bandTop;
-      out += `<rect x="${sx0}" y="${bandTop}" width="${Math.max(2, sx1 - sx0)}" height="${bandH}" fill="var(--signal)" opacity="0.07" pointer-events="none" />`;
-      out += `<line x1="${sx0}" y1="${bandTop}" x2="${sx0}" y2="${bandBot}" stroke="var(--signal)" stroke-width="1" stroke-dasharray="3 3" opacity="0.18" pointer-events="none" />`;
-      out += `<line x1="${sx1}" y1="${bandTop}" x2="${sx1}" y2="${bandBot}" stroke="var(--signal)" stroke-width="1" stroke-dasharray="3 3" opacity="0.18" pointer-events="none" />`;
-      out += `<line x1="${sx0}" y1="${bandTop}" x2="${sx1}" y2="${bandTop}" stroke="var(--signal)" stroke-width="1" opacity="0.45" pointer-events="none" />`;
-    }
-
-    // Current size marker across all rows
+    // Current size marker across all rows (single crisp indicator — font safety lives directly inside the green Optimal peak)
     out += `<line x1="${xc}" y1="${zoneTop - 4}" x2="${xc}" y2="${top + rows.length * rowH - 4}" stroke="var(--signal)" stroke-width="2" />`;
     const curWord = state.mode !== "recommend" ? (de ? "Deine Größe" : "Your size")
       : state.profile === "compact" ? (de ? "Kompakt" : "Compact")
       : state.profile === "reader" ? (de ? "Viel-Leser" : "Heavy reader") : (de ? "Normal" : "Normal");
-    const curLabel = fontSpread
-      ? `${curWord}: ${fmt(fontSpread[0], 1)}–${fmt(fontSpread[1], 1)} pt (${tr("font_median_short")} ${fmt(cur, 1)})`
-      : `${curWord}: ${fmt(cur, 1)} pt`;
+    const curLabel = `${curWord}: ${fmt(cur, 1)} pt`;
     const anchor = xc > W * 0.72 ? "end" : xc < W * 0.28 ? "start" : "middle";
     out += `<text x="${xc}" y="15" text-anchor="${anchor}" font-size="11.5" font-weight="600" fill="var(--signal-ink)">${curLabel}</text>`;
 
-    // Hover read-out
+    // Hover read-out (distinguishes Optimal median vs. Optimal safe-for-all-fonts)
+    const hoverZones = tSafeLo !== null
+      ? [
+          { a: lo, b: tAnyMin, label: "" },
+          { a: tAnyMin, b: tOptLo, label: de ? "knapp" : "tight" },
+          { a: tOptLo, b: tSafeLo, label: de ? "Optimal (Mitte)" : "Optimal (median)" },
+          { a: tSafeLo, b: tOptHi, label: de ? "Optimal · alle Schriften ✓" : "Optimal · all fonts ✓" },
+          { a: tOptHi, b: hi, label: de ? "groß / Reserve" : "large / reserve" },
+        ]
+      : zones.map((z) => ({ a: z.a, b: z.b, label: z.label }));
+
     out += `<g id="ens-hover" style="display:none" pointer-events="none">
       <line id="ens-hover-line" y1="${zoneTop - 4}" y2="${top + rows.length * rowH - 4}" stroke="var(--ink)" stroke-width="1" stroke-dasharray="3 3" opacity="0.7" />
       <rect id="ens-hover-bg" y="${top + rows.length * rowH - 2}" height="20" rx="3" fill="var(--bg-surface)" stroke="var(--border)" />
@@ -910,39 +942,54 @@
       lo, hi, padL, barW, W,
       pxPerPt: res.font_css_px / res.pt_ui,
       devPerPt: res.font_dev_px / res.pt_ui,
-      zones: zones.map((z) => ({ a: z.a, b: z.b, label: z.label })),
+      zones: hoverZones,
     };
     bindEnsembleHover(svg, de);
 
-    // Simplified unified horizontal legend (one unmistakable Optimal peak)
+    // Simplified unified horizontal legend (one unmistakable Optimal peak + font-safe core in typical mode)
     const leg = $("ensemble-legend");
     if (leg) {
       const item = (cls, label, tip) =>
         `<span class="lg-item" title="${tip}"><i class="sw ${cls}"></i><span>${label}</span></span>`;
+      const optItems = tSafeLo !== null
+        ? (de
+          ? item("sw-optimal-mid", "Optimal (Mitte)", "13′ x bis 22′ H für durchschnittliche Schriften (Segoe UI, Arial)")
+            + item("sw-optimal", "Alle Schriften sicher", "Schnittmenge: selbst kleine Alltagsschriften (Times, Calibri) erfüllen DIN 1450")
+          : item("sw-optimal-mid", "Optimal (median)", "13′ x to 22′ H for typical fonts (Segoe UI, Arial)")
+            + item("sw-optimal", "Safe for all fonts", "Intersection: even small everyday fonts (Times, Calibri) meet DIN 1450"))
+        : (de
+          ? item("sw-optimal", "Optimal", "13′ x bis 22′ H — 100 % Lesetempo, alle Normen, gute Übersicht")
+          : item("sw-optimal", "Optimal", "13′ x to 22′ H — 100% reading speed, all standards met, high density"));
       leg.innerHTML = de
         ? item("sw-fail", "Zu klein", "Unter dem Mindestwert — bremst das Lesetempo")
           + item("sw-partial", "Knapp", "Zwischen erstem Minimum und DIN 1450")
-          + item("sw-optimal", "Optimal", "13′ x bis 22′ H — 100 % Lesetempo, alle Normen, gute Übersicht")
+          + optItems
           + item("sw-legible", "Lesbar / Reserve", "Norm erfüllt; rechts vom Optimalbereich = Reserve für müde/ältere Augen")
           + item("sw-pref", "Norm-Komfortband", "Von ISO / ANSI genannter Komfortbereich")
           + item("sw-cur", curWord, "Aktuell gewählte Schriftgröße")
         : item("sw-fail", "Too small", "Below minimum — slows reading down")
           + item("sw-partial", "Tight", "Between first minimum and DIN 1450")
-          + item("sw-optimal", "Optimal", "13′ x to 22′ H — 100% reading speed, all standards met, high density")
+          + optItems
           + item("sw-legible", "Legible / Reserve", "Minimum met; above Optimal = reserve for tired or older eyes")
           + item("sw-pref", "Standard band", "Comfort range defined by ISO / ANSI")
           + item("sw-cur", curWord, "Currently selected font size");
     }
 
-    // Optimal-first summary
+    // Optimal-first summary (highlights font-safe intersection when in typical mode)
     const pxPerPt = res.font_css_px / res.pt_ui;
     const olderPt = pt(18.0);
     const upper = pt(120.0);
     const sum = $("ensemble-summary");
     if (sum) {
-      sum.textContent = de
-        ? `Optimaler Fließtext-Bereich: ${fmt(tAllMinNom, 1)}–${fmt(tOptHiNom, 1)} pt (${fmt(tAllMinNom * pxPerPt, 0)}–${fmt(tOptHiNom * pxPerPt, 0)} CSS px) — volles Lesetempo (Legge ≥ 12′), DIN 1450 (13′ x) und ISO-Komfort (20–22′ H) bei guter Übersicht. Darüber beginnt der Reserve-Bereich (ältere Augen ab 18′ x ≈ ${fmt(olderPt, 1)} pt); Obergrenze flüssiges Lesen: ~${fmt(upper, 0)} pt.`
-        : `Optimal body-text range: ${fmt(tAllMinNom, 1)}–${fmt(tOptHiNom, 1)} pt (${fmt(tAllMinNom * pxPerPt, 0)}–${fmt(tOptHiNom * pxPerPt, 0)} CSS px) — full reading speed (Legge ≥ 12′), DIN 1450 (13′ x), and ISO comfort (20–22′ H) with good density. Above that is reserve (older eyes from 18′ x ≈ ${fmt(olderPt, 1)} pt); fluent reading ceiling: ~${fmt(upper, 0)} pt.`;
+      if (tSafeLo !== null) {
+        sum.textContent = de
+          ? `Optimal (Durchschnitt): ${fmt(tAllMinNom, 1)}–${fmt(tOptHiNom, 1)} pt (${fmt(tAllMinNom * pxPerPt, 0)}–${fmt(tOptHiNom * pxPerPt, 0)} CSS px). Sicher für alle gängigen Schriften inkl. Times/Calibri: ${fmt(tSafeLo, 1)}–${fmt(tOptHiNom, 1)} pt (${fmt(tSafeLo * pxPerPt, 0)}–${fmt(tOptHiNom * pxPerPt, 0)} CSS px) — volles Lesetempo (Legge ≥ 12′), DIN 1450 (13′ x) und ISO-Komfort (20–22′ H). Reserve ab > ${fmt(tOptHiNom, 1)} pt (ältere Augen ab 18′ x ≈ ${fmt(olderPt, 1)} pt).`
+          : `Optimal (median): ${fmt(tAllMinNom, 1)}–${fmt(tOptHiNom, 1)} pt (${fmt(tAllMinNom * pxPerPt, 0)}–${fmt(tOptHiNom * pxPerPt, 0)} CSS px). Safe for all common fonts incl. Times/Calibri: ${fmt(tSafeLo, 1)}–${fmt(tOptHiNom, 1)} pt (${fmt(tSafeLo * pxPerPt, 0)}–${fmt(tOptHiNom * pxPerPt, 0)} CSS px) — full reading speed (Legge ≥ 12′), DIN 1450 (13′ x), and ISO comfort (20–22′ H). Reserve above ${fmt(tOptHiNom, 1)} pt (older eyes from 18′ x ≈ ${fmt(olderPt, 1)} pt).`;
+      } else {
+        sum.textContent = de
+          ? `Optimaler Fließtext-Bereich: ${fmt(tAllMinNom, 1)}–${fmt(tOptHiNom, 1)} pt (${fmt(tAllMinNom * pxPerPt, 0)}–${fmt(tOptHiNom * pxPerPt, 0)} CSS px) — volles Lesetempo (Legge ≥ 12′), DIN 1450 (13′ x) und ISO-Komfort (20–22′ H) bei guter Übersicht. Darüber beginnt der Reserve-Bereich (ältere Augen ab 18′ x ≈ ${fmt(olderPt, 1)} pt); Obergrenze flüssiges Lesen: ~${fmt(upper, 0)} pt.`
+          : `Optimal body-text range: ${fmt(tAllMinNom, 1)}–${fmt(tOptHiNom, 1)} pt (${fmt(tAllMinNom * pxPerPt, 0)}–${fmt(tOptHiNom * pxPerPt, 0)} CSS px) — full reading speed (Legge ≥ 12′), DIN 1450 (13′ x), and ISO comfort (20–22′ H) with good density. Above that is reserve (older eyes from 18′ x ≈ ${fmt(olderPt, 1)} pt); fluent reading ceiling: ~${fmt(upper, 0)} pt.`;
+      }
     }
   }
 
