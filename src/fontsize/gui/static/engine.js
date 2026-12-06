@@ -257,8 +257,8 @@
       card_iso_note: "ISO 9241-303 Empfehlungsbereich (20–22′ Versalhöhe)",
       profile_normal: "Normal",
       profile_reader: "Viel-Leser",
-      profile_normal_hint: "Ergonomischer Bereich für Bildschirmarbeit (ISO/HFES).",
-      profile_reader_hint: "Mit Reserve für lange Lesetage, müde oder ältere Augen.",
+      profile_normal_hint: "Alltagstauglich: DIN 1450 + ISO-Komfort-Einstieg (20′ H).",
+      profile_reader_hint: "Großzügig für lange Lesetage: ISO & ANSI/HFES Komfort (22′ H).",
       tier_rec: "Empfohlen",
       tier_reserve: "Mit Reserve",
       tier_min_short: "Min.",
@@ -319,7 +319,7 @@
       preset_hfes100_rec: "ANSI/HFES 100 · Komfort (22–30′ Versalhöhe)",
       preset_hfes100_footnote: "ANSI/HFES 100 · Fußnote (10′ Versalhöhe)",
       preset_legge_cps: "Legge & Bigelow · Kritische Grenze CPS (12′ x-Höhe)",
-      preset_legge_comfort: "Legge & Bigelow · Komfort-Reserve (18′ x-Höhe)",
+      preset_legge_comfort: "Legge & Bigelow · Ältere Augen (18′ x-Höhe)",
       status_pass: "Erfüllt",
       status_marginal: "Grenzwertig",
       status_fail: "Zu klein",
@@ -362,7 +362,7 @@
       guide_synth_3: "Zielgruppe & Kontext: DIN 1450 rechnet Sehschärfe (Visus) und Raumlicht explizit ein; ISO/HFES definieren feste Büro-Ergonomiewerte; Legge & Bigelow liefern die biologischen Grenzen des menschlichen Auges.",
       guide_units_title: "Welchen Wert wo einstellen? (UI pt vs. CSS px vs. Print pt)",
       guide_units_1: "UI pt: Native Windows-Programme, Office (Word bei 100 % Zoom, Outlook, LibreOffice), Windows Terminal sowie JetBrains-IDEs (PyCharm, IntelliJ).",
-      guide_units_2: "CSS px: Webbrowser-Einstellungen (Chrome, Edge, Firefox), Web-CSS (font-size) sowie Web-/Electron-Apps wie VS Code (editor.fontSize), Obsidian oder Slack. Fester Faktor unter Windows & im Web: 1 UI pt = 4/3 CSS px (z. B. 12 pt = 16 px).",
+      guide_units_2: "CSS px (Web, VS Code & Browser): Zielgröße für Fließtext in CSS (font-size) und Electron-Apps wie VS Code (editor.fontSize), Obsidian oder Slack. Fester Faktor: 1 UI pt = 4/3 CSS px (12 pt = 16 px). Wichtig für Browser-Einstellungen: Die Standard-Schriftgröße (normal 16 px) wirkt als 1rem-Multiplikator auf ganze Websites — bei Werten deutlich über 18–20 px lieber den Seiten-Zoom nutzen, und die Mindestschriftgröße im Browser niedrig lassen (8–12 px), sonst brechen kleine UI-Elemente.",
       guide_units_3: "Print pt & macOS: Für Ausdrucke auf Papier gilt der physische Print-pt-Wert (1 pt = 0,353 mm, unabhängig vom Monitor). Auf macOS entspricht 1 pt in vielen nativen Apps direkt 1 CSS px statt 1,333 px.",
       guide_paywall_note: "(Normtext kostenpflichtig)",
       theme_auto: "Auto",
@@ -415,8 +415,8 @@
       card_iso_note: "ISO 9241-303 recommended range (20–22′ cap height)",
       profile_normal: "Normal",
       profile_reader: "Heavy reader",
-      profile_normal_hint: "Ergonomic range for everyday screen work (ISO/HFES).",
-      profile_reader_hint: "With reserve for long reading days, tired or older eyes.",
+      profile_normal_hint: "Everyday ergonomics: DIN 1450 + ISO comfort entry (20′ H).",
+      profile_reader_hint: "Generous for long reading sessions: ISO & ANSI/HFES comfort (22′ H).",
       tier_rec: "Recommended",
       tier_reserve: "With reserve",
       tier_min_short: "Min.",
@@ -477,7 +477,7 @@
       preset_hfes100_rec: "ANSI/HFES 100 · Comfortable (22–30′ cap height)",
       preset_hfes100_footnote: "ANSI/HFES 100 · Footnote (10′ cap height)",
       preset_legge_cps: "Legge & Bigelow · Critical Print Size (12′ x-height)",
-      preset_legge_comfort: "Legge & Bigelow · Comfort Reserve (18′ x-height)",
+      preset_legge_comfort: "Legge & Bigelow · Older eyes (18′ x-height)",
       status_pass: "Pass",
       status_marginal: "Marginal",
       status_fail: "Too small",
@@ -520,7 +520,7 @@
       guide_synth_3: "Scope & audience: DIN 1450 explicitly scales for visual acuity and lighting; ISO/HFES define fixed ergonomic workstation targets; Legge & Bigelow establish the biological floor and ceiling of fluent reading.",
       guide_units_title: "Which value goes where? (UI pt vs. CSS px vs. Print pt)",
       guide_units_1: "UI pt: Native Windows apps, office suites (Word at 100% zoom, Outlook, LibreOffice), Windows Terminal, and JetBrains IDEs (PyCharm, IntelliJ).",
-      guide_units_2: "CSS px: Browser font settings (Chrome, Edge, Firefox), web CSS (font-size), and web/Electron apps such as VS Code (editor.fontSize), Obsidian, or Slack. Fixed ratio on Windows & web: 1 UI pt = 4/3 CSS px (e.g. 12 pt = 16 px).",
+      guide_units_2: "CSS px (Web, VS Code & Browsers): Target body size for CSS (font-size) and Electron apps like VS Code (editor.fontSize), Obsidian, or Slack. Fixed ratio: 1 UI pt = 4/3 CSS px (12 pt = 16 px). Browser tip: Changing the browser's default font size (normally 16 px) scales 1rem across entire sites — if your target is well above 18–20 px, prefer page zoom instead, and keep the browser's minimum font size low (8–12 px) so small UI badges don't break.",
       guide_units_3: "Print pt & macOS: For printed documents, use the physical Print pt value (1 pt = 0.353 mm, independent of monitor PPI). On macOS, 1 pt in many native apps maps directly to 1 CSS px rather than 1.333 px.",
       guide_paywall_note: "(Standard text is paywalled)",
       theme_auto: "Auto",
@@ -865,19 +865,18 @@
     const isoMin = calculateForPreset({ preset_id: "iso9241_min", ...common });
     const isoRec = calculateForPreset({ preset_id: "iso9241_rec", ...common });
 
-    const recBodyPt = Math.max(body.pt_ui, (isoRec.pt_ui * 22.0) / 21.0);
+    const recBodyPt = Math.max(body.pt_ui, (isoRec.pt_ui * 20.0) / 21.0);
     const recPt = {
-      consult: Math.max(consult.pt_ui, isoMin.pt_ui),
+      consult: consult.pt_ui,
       body: recBodyPt,
       display: Math.max(displayH.pt_ui, 1.5 * recBodyPt),
     };
 
     const xOverCap = common.x_ratio / common.cap_ratio;
     const ptPerXArcmin = body.pt_ui / body.x_angle_arcmin;
-    const resBodyPt = Math.max(recBodyPt, 18.0 * ptPerXArcmin);
-    const resScale = resBodyPt / recBodyPt;
+    const resBodyPt = Math.max(recBodyPt, (isoRec.pt_ui * 22.0) / 21.0);
     const reservePt = {
-      consult: recPt.consult * resScale,
+      consult: Math.max(consult.pt_ui, isoMin.pt_ui),
       body: resBodyPt,
       display: Math.max(recPt.display, 1.5 * resBodyPt),
     };

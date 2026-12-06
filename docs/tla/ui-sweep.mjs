@@ -31,14 +31,15 @@ for (let v = 10.0; v <= 30.0001; v += 0.1) {
   const want = [pass('DIN 1450 · Lese') ? 2 : 0,
     pass('ISO 9241-303 · Empf') ? 2 : pass('ISO 9241-303 · Min') ? 1 : 0,
     pass('ANSI/HFES 100 · Komf') ? 2 : pass('ANSI/HFES 100 · Min') ? 1 : 0,
-    pass('Legge & Bigelow · Komf') ? 2 : pass('Legge & Bigelow · Krit') ? 1 : 0];
+    pass('Legge & Bigelow · Ältere') ? 2 : pass('Legge & Bigelow · Krit') ? 1 : 0];
   if (R.join() !== want.join()) viol.push(`I1 ${val}pt chart=${R} cards=${want}`);
   // I3 strip red <=> all rows red
   if ((T === 0) !== R.every(r => r === 0)) viol.push(`I3 ${val}pt tier=${T} rows=${R}`);
-  // I2 tier>=recommended => ISO & HFES comfort
   // I6 strip >= legible <=> every row meets its minimum
   if ((T >= 2) !== R.every(r => r >= 1)) viol.push(`I6 ${val}pt tier=${T} rows=${R}`);
-  if (T >= 3 && !(R[1] === 2 && R[2] === 2)) viol.push(`I2 ${val}pt tier=${T} rows=${R}`);
+  // I2 tier>=recommended => ISO comfort; tier>=reserve => ISO & HFES comfort
+  if (T >= 3 && !(R[1] === 2)) viol.push(`I2a ${val}pt tier=${T} rows=${R}`);
+  if (T >= 4 && !(R[1] === 2 && R[2] === 2)) viol.push(`I2b ${val}pt tier=${T} rows=${R}`);
   if (prev) {
     R.forEach((r, i) => { if (r < prev.R[i]) viol.push(`I4 ${prev.val}->${val}pt row${i} ${prev.R[i]}->${r}`); });
     if (T < prev.T) viol.push(`I5 ${prev.val}->${val}pt tier ${prev.T}->${T}`);

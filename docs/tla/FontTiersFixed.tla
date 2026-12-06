@@ -41,9 +41,9 @@ Chart(n) == IF ChartBand(n) THEN "comfort"
 
 (* ---------- The TIER strip ("Stufen") ---------------------------------- *)
 TMin   == Xge(130)                         \* max of all minima = DIN 13' x
-TRec   == TMin /\ Hge(220)                 \* ISO/HFES overlap 22' H
-TRes   == TRec /\ Xge(180)                 \* Legge 0.3 deg
-TResEnd== Hle(300)                         \* strip "mit Reserve" ends at HFES 30' H
+TRec   == TMin /\ Hge(200)                 \* ISO 9241-303 comfort entry 20' H
+TRes   == TRec /\ Hge(220)                 \* ISO / ANSI-HFES overlap 22' H
+TResEnd== Hle(300)                         \* strip comfort ceiling HFES 30' H
 TAnyMin == \E n \in Norms : ChartMin(n)
 Tier == IF TRes THEN "reserve"
         ELSE IF TRec THEN "recommended"
@@ -62,10 +62,9 @@ Spec == Init /\ [][Next]_s
 \* I1: chart dot and audit card agree on "in the comfort range".
 ChartCardAgree == \A n \in Norms : (Chart(n) = "comfort") <=> CardComfort(n)
 
-\* I2: a higher tier never leaves a standard's comfort range that a lower
-\*     tier was in -> if tier >= recommended, ISO and HFES are "comfort".
-TierImpliesComfort == TierRank(Tier) >= 2 =>
-                        (Chart("ISO") = "comfort" /\ Chart("HFES") = "comfort")
+\* I2: tier >= recommended => ISO comfort; tier >= reserve => ISO and HFES comfort.
+TierImpliesComfort == /\ (TierRank(Tier) >= 2 => Chart("ISO") = "comfort")
+                      /\ (TierRank(Tier) >= 3 => (Chart("ISO") = "comfort" /\ Chart("HFES") = "comfort"))
 
 \* I3: the strip is red exactly when every row is red (otherwise the strip
 \*     says "zu klein" while some standards say "ok").

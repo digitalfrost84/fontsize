@@ -7,7 +7,7 @@ transitions. The invariants are what a reader of the chart may assume:
 | Property | Meaning |
 |---|---|
 | `ChartCardAgree` | A chart row and its audit card agree on "comfort range met" |
-| `TierImpliesComfort` | Tier "recommended" or higher ⇒ ISO 9241-303 and ANSI/HFES 100 are in their comfort range |
+| `TierImpliesComfort` | Tier "recommended" ⇒ ISO 9241-303 comfort; tier "with reserve" ⇒ ISO & ANSI/HFES comfort |
 | `StripRedMeansAllRed` | Tier strip is red exactly when every standard's row is red |
 | `LegibleMeansAllMin` | Tier "legible" or higher exactly when every row meets its minimum |
 | `RowMonotone` | Making text larger never makes a standard's row worse |

@@ -359,13 +359,12 @@
       const bMin = (bundle.body.x_height_mm / f.x_ratio) * ptPerBodyMm;
       const dMin = (bundle.display.x_height_mm / f.x_ratio) * ptPerBodyMm;
       const iso16 = ((bundle.iso_rec.cap_height_mm * (16.0 / 21.0)) / f.cap_ratio) * ptPerBodyMm;
+      const iso20 = ((bundle.iso_rec.cap_height_mm * (20.0 / 21.0)) / f.cap_ratio) * ptPerBodyMm;
       const iso22 = ((bundle.iso_rec.cap_height_mm * (22.0 / 21.0)) / f.cap_ratio) * ptPerBodyMm;
-      const legge18 = ((bundle.legge_cps.x_height_mm * (18.0 / 12.0)) / f.x_ratio) * ptPerBodyMm;
-      const recBody = Math.max(bMin, iso22);
-      const rec = { consult: Math.max(cMin, iso16), body: recBody, display: Math.max(dMin, 1.5 * recBody) };
-      const resBody = Math.max(recBody, legge18);
-      const resScale = resBody / recBody;
-      const res = { consult: rec.consult * resScale, body: resBody, display: Math.max(rec.display, 1.5 * resBody) };
+      const recBody = Math.max(bMin, iso20);
+      const rec = { consult: cMin, body: recBody, display: Math.max(dMin, 1.5 * recBody) };
+      const resBody = Math.max(recBody, iso22);
+      const res = { consult: Math.max(cMin, iso16), body: resBody, display: Math.max(rec.display, 1.5 * resBody) };
       mins.push(role === "consult" ? cMin : role === "display" ? dMin : bMin);
       recs.push(rec[role]);
       ress.push(res[role]);
@@ -629,7 +628,7 @@
       { name: "ANSI/HFES 100", ref: de ? "Versalhöhe" : "cap height", min: H(16), band: [H(22), H(30)],
         minLabel: "16′ H", bandLabel: "22–30′ H" },
       { name: "Legge & Bigelow", ref: de ? "x-Höhe" : "x-height", min: 12.0, band: [18.0, null],
-        minLabel: "CPS 12′", bandLabel: de ? "Reserve 18′" : "reserve 18′" },
+        minLabel: "CPS 12′", bandLabel: de ? "Ältere Augen 18′" : "Older eyes 18′" },
     ];
 
     const ptPerArc = res.pt_ui / res.x_angle_arcmin;
@@ -639,8 +638,8 @@
     rows.forEach((r) => { allPts.push(pt(r.min)); if (r.band) { allPts.push(pt(r.band[0])); if (r.band[1]) allPts.push(pt(r.band[1])); } });
 
     const tMin = pt(dinBody);
-    const tRec = Math.max(tMin, pt(H(22)));
-    const tRes = Math.max(tRec, pt(18.0));
+    const tRec = Math.max(tMin, pt(H(20)));
+    const tRes = Math.max(tRec, pt(H(22)));
     const tResEnd = Math.max(tRes, pt(H(30)));
     allPts.push(tResEnd);
 
@@ -797,15 +796,15 @@
         ? item("sw-fail", "Zu klein", "Unter dem Mindestwert (Stufen: unter allen Normen)")
           + item("sw-partial", "Teilweise", "Erste Mindestwerte erfüllt, noch nicht alle")
           + item("sw-min", "Minimum / Lesbar", "Mindestwert erfüllt (Stufen: alle Normen)")
-          + item("sw-band", "Komfort / Empfohlen", "Im Komfortbereich (Stufen: ISO & HFES erreicht)")
-          + item("sw-reserve", "Mit Reserve", "Komfort inkl. Legge-Reserve ab 18′ x-Höhe")
+          + item("sw-band", "Komfort / Empfohlen", "Im ISO-Komfortbereich ab 20′ H")
+          + item("sw-reserve", "Mit Reserve", "ISO & ANSI/HFES Komfort ab 22′ H (Legge: ältere Augen ab 18′ x)")
           + item("sw-pref", "Zielbereich", "Von ISO/HFES bevorzugter enger Bereich")
           + item("sw-cur", curWord, "Aktuell gewählte Schriftgröße")
         : item("sw-fail", "Too small", "Below minimum (tiers: below every standard)")
           + item("sw-partial", "Partial", "Some minimums met, not all yet")
           + item("sw-min", "Minimum / Legible", "Minimum met (tiers: all standards)")
-          + item("sw-band", "Comfort / Rec.", "In comfort range (tiers: ISO & HFES met)")
-          + item("sw-reserve", "With reserve", "Comfort incl. Legge reserve from 18′ x-height")
+          + item("sw-band", "Comfort / Rec.", "In ISO comfort range from 20′ H")
+          + item("sw-reserve", "With reserve", "ISO & ANSI/HFES comfort from 22′ H (Legge: older eyes from 18′ x)")
           + item("sw-pref", "Target band", "Preferred range highlighted by ISO/HFES")
           + item("sw-cur", curWord, "Currently selected font size");
     }

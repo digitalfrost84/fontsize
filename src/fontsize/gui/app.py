@@ -139,29 +139,29 @@ class FontSizeApi:
         iso_min = calculate_for_preset("iso9241_min", **common)
         iso_rec = calculate_for_preset("iso9241_rec", **common)
 
-        # Recommended sizes (what the UI shows big). DIN 1450 only defines minimums,
-        # so each role is raised to the stricter display-ergonomics value:
-        #   small/UI : DIN consultation min, at least ISO 9241-303 minimum (16' cap height)
-        #   body     : DIN body min, at least 22' cap height = where the ISO 9241-303
-        #              band (20'-22') meets the ANSI/HFES 100 comfort band (22'-30'),
-        #              so DIN, ISO and HFES are all satisfied at once
-        #   headings : DIN display min, at least 1.5 x recommended body (DIN: >= 150 % body)
-        # Size scales linearly with the (small) visual angle, so 22' = 21' * 22/21.
-        rec_body_pt = max(body.pt_ui, iso_rec.pt_ui * 22.0 / 21.0)
+        # Practical ergonomic tiers for modern displays:
+        #   small/UI : DIN 1450 consultation minimum (10' x-height) — keeps UI labels
+        #              compact without breaking web/app layouts
+        #   body     : DIN body minimum (13' x), raised to ISO 9241-303 recommended
+        #              entry (20' cap height) — comfortable everyday reading
+        #   headings : DIN display minimum (20' x), at least 1.5 x recommended body
+        # Size scales linearly with the (small) visual angle, so 20' = 21' * 20/21.
+        rec_body_pt = max(body.pt_ui, iso_rec.pt_ui * 20.0 / 21.0)
         rec_pt = {
-            "consult": max(consult.pt_ui, iso_min.pt_ui),
+            "consult": consult.pt_ui,
             "body": rec_body_pt,
             "display": max(display_h.pt_ui, 1.5 * rec_body_pt),
         }
-        # Reserve ("with headroom": long days, tired or older eyes): body at least
-        # Legge & Bigelow's 0.3 deg (18') x-height; other roles scale with body.
-        # The reserve zone ends at the ANSI/HFES 100 comfort ceiling (30' cap height).
+        # Heavy-reader / comfort reserve: ISO 9241-303 upper / ANSI/HFES 100 comfort
+        # entry (22' cap height), where DIN, ISO, and ANSI/HFES are all satisfied.
+        # (Legge & Bigelow's 18' x-height targets older/presbyopic eyes and stays
+        # visible in the chart without inflating everyday recommendations.)
         x_over_cap = common["x_ratio"] / common["cap_ratio"]
         pt_per_x_arcmin = body.pt_ui / body.x_angle_arcmin
-        res_body_pt = max(rec_body_pt, 18.0 * pt_per_x_arcmin)
+        res_body_pt = max(rec_body_pt, iso_rec.pt_ui * 22.0 / 21.0)
         res_scale = res_body_pt / rec_body_pt
         reserve_pt = {
-            "consult": rec_pt["consult"] * res_scale,
+            "consult": max(consult.pt_ui, iso_min.pt_ui),
             "body": res_body_pt,
             "display": max(rec_pt["display"], 1.5 * res_body_pt),
         }
