@@ -138,6 +138,7 @@
       "t-card-consult-desc": "card_consult_desc",
       "t-card-body-title": "card_body_title",
       "t-card-body-desc": "card_body_desc",
+      "t-profile-compact": "profile_compact",
       "t-profile-normal": "profile_normal",
       "t-profile-reader": "profile_reader",
       "t-card-display-title": "card_display_title",
@@ -393,18 +394,23 @@
 
     const rec = bundle.recommended || {};
     const reserve = bundle.reserve || {};
+    const compact = state.profile === "compact";
     const reader = state.profile === "reader";
-    const big = reader ? reserve : rec;
+    const big = compact
+      ? { consult: bundle.consult, body: bundle.body, display: bundle.display }
+      : reader ? reserve : rec;
     const isTypical = state.font_id === "typical";
     document.querySelectorAll("[data-profile]").forEach((b) => b.classList.toggle("active", b.dataset.profile === state.profile));
-    $("profile-hint").textContent = tr(reader ? "profile_reader_hint" : "profile_normal_hint");
+    $("profile-hint").textContent = tr(
+      compact ? "profile_compact_hint" : reader ? "profile_reader_hint" : "profile_normal_hint"
+    );
 
     let activeSpread = null;
     ["consult", "body", "display"].forEach((role) => {
       const m = bundle[role];
       const r = big[role] || rec[role] || m;
       const sp = typicalRoleSpread(bundle, role);
-      const curBand = sp ? (reader ? sp.res : sp.rec) : null;
+      const curBand = sp ? (compact ? sp.min : reader ? sp.res : sp.rec) : null;
       if (role === state.activeRole) activeSpread = curBand;
 
       const ptEl = $(`rec-${role}-pt`);
@@ -450,9 +456,10 @@
     if (!bEl || !osEl || !tEl || !vEl) return;
 
     const de = state.lang === "de";
+    const compact = state.profile === "compact";
     const reader = state.profile === "reader";
     const bodyMin = bundle.body;
-    const bodyTarget = (reader ? bundle.reserve : bundle.recommended).body;
+    const bodyTarget = compact ? bundle.body : (reader ? bundle.reserve : bundle.recommended).body;
 
     // 1. Browser page zoom (relative to 16 px root font size; rounded to 5 % steps)
     const round5 = (x) => Math.max(90, Math.round(x / 5) * 5);
@@ -460,8 +467,8 @@
     const zHi = round5((bodyTarget.font_css_px / 16.0) * 100);
     if (zHi <= 105) {
       bEl.textContent = "100 % Zoom";
-    } else if (zLo >= zHi) {
-      bEl.textContent = `${zHi} % Zoom`;
+    } else if (compact || zLo >= zHi) {
+      bEl.textContent = `${Math.max(100, zHi)} % Zoom`;
     } else {
       bEl.textContent = `${Math.max(100, zLo)}\u2060–\u2060${zHi} % Zoom`;
     }
@@ -496,16 +503,18 @@
     const cssPerPt = bundle.body.font_css_px / bundle.body.pt_ui;
     const monoDinPt = (bundle.body.x_height_mm / monoX) * ptPerBodyMm;
     const isoTargetFactor = reader ? 22.0 / 21.0 : 20.0 / 21.0;
-    const monoTargetPt = Math.max(monoDinPt, ((bundle.iso_rec.cap_height_mm * isoTargetFactor) / monoCap) * ptPerBodyMm);
+    const monoTargetPt = compact
+      ? monoDinPt
+      : Math.max(monoDinPt, ((bundle.iso_rec.cap_height_mm * isoTargetFactor) / monoCap) * ptPerBodyMm);
 
     const ptLo = Math.round(monoDinPt);
     const ptHi = Math.max(ptLo, Math.round(monoTargetPt));
-    tEl.textContent = ptLo === ptHi ? `${ptHi}\u00A0pt` : `${ptLo}\u2060–\u2060${ptHi}\u00A0pt`;
+    tEl.textContent = compact || ptLo === ptHi ? `${ptHi}\u00A0pt` : `${ptLo}\u2060–\u2060${ptHi}\u00A0pt`;
     tSub.textContent = isMono ? state.font_name : "Cascadia / JetBrains Mono";
 
     const pxLo = Math.round(monoDinPt * cssPerPt);
     const pxHi = Math.max(pxLo, Math.round(monoTargetPt * cssPerPt));
-    vEl.textContent = pxLo === pxHi ? `${pxHi}\u00A0px` : `${pxLo}\u2060–\u2060${pxHi}\u00A0px`;
+    vEl.textContent = compact || pxLo === pxHi ? `${pxHi}\u00A0px` : `${pxLo}\u2060–\u2060${pxHi}\u00A0px`;
   }
 
   // --- Render Check Mode Verdict + Visuals ---
@@ -704,7 +713,8 @@
       { name: "ANSI/HFES 100", ref: de ? "Versalhöhe" : "cap height", min: H(16), band: [H(22), H(30)],
         minLabel: "16′ H", bandLabel: "22–30′ H" },
       { name: "Legge & Bigelow", ref: de ? "x-Höhe" : "x-height", min: 12.0, band: [18.0, null],
-        minLabel: "CPS 12′", bandLabel: de ? "Ältere Augen 18′" : "Older eyes 18′" },
+        minLabel: "CPS 12′", bandLabel: de ? "Ältere Augen 18′" : "Older eyes 18′",
+        speedBand: [12.0, 15.0], speedLabel: de ? "Max. Tempo 12–15′" : "Peak speed 12–15′" },
     ];
 
     const ptPerArc = res.pt_ui / res.x_angle_arcmin;
@@ -813,11 +823,20 @@
         out += `<rect x="${xB0}" y="${by}" width="${Math.max(2, xEnd - xB0)}" height="${barH}" fill="var(--ok)" opacity="${bandOp}" />`;
         if (r.band[1]) out += `<rect x="${xB0}" y="${by}" width="${Math.max(2, xB1 - xB0)}" height="${barH}" fill="none" stroke="var(--ok)" stroke-width="1.75" />`;
       }
+      if (r.speedBand) {
+        const xs0 = X(pt(r.speedBand[0]));
+        const xs1 = X(pt(r.speedBand[1]));
+        out += `<rect x="${xs0}" y="${by}" width="${Math.max(2, xs1 - xs0)}" height="${barH}" fill="none" stroke="var(--ok)" stroke-width="1.75" />`;
+      }
       out += `<line x1="${xMin}" y1="${by - 2.5}" x2="${xMin}" y2="${by + barH + 2.5}" stroke="var(--ink-muted)" stroke-width="1.4" />`;
       out += `<circle cx="${xc}" cy="${by + barH / 2}" r="4.2" fill="var(--${status === "warn" ? "warn" : status})" stroke="var(--bg-surface)" stroke-width="1.5" />`;
       if (!compact) {
         const t1 = `${fmt(pt(r.min), 1)}`;
         out += `<text x="${xMin}" y="${by + barH + 12}" text-anchor="middle" font-family="Consolas, monospace" font-size="9" fill="var(--ink-subtle)">${t1}</text>`;
+        if (r.speedBand && r.speedLabel) {
+          const sx = (X(pt(r.speedBand[0])) + X(pt(r.speedBand[1]))) / 2;
+          out += `<text x="${sx}" y="${by - 3}" text-anchor="middle" font-size="9" fill="var(--ok)">${r.speedLabel}</text>`;
+        }
         if (r.band && r.bandLabel) {
           const bx = r.band[1] ? (xB0 + xB1) / 2 : xB0 + 4;
           out += `<text x="${bx}" y="${by - 3}" text-anchor="${r.band[1] ? "middle" : "start"}" font-size="9" fill="var(--ok)">${r.bandLabel}</text>`;
@@ -841,6 +860,7 @@
     // Current size marker across all rows
     out += `<line x1="${xc}" y1="${zoneTop - 4}" x2="${xc}" y2="${top + rows.length * rowH - 4}" stroke="var(--signal)" stroke-width="2" />`;
     const curWord = state.mode !== "recommend" ? (de ? "Deine Größe" : "Your size")
+      : state.profile === "compact" ? (de ? "Kompakt" : "Compact")
       : state.profile === "reader" ? (de ? "Mit Reserve" : "With reserve") : (de ? "Empfehlung" : "Recommended");
     const curLabel = fontSpread
       ? `${curWord}: ${fmt(fontSpread[0], 1)}–${fmt(fontSpread[1], 1)} pt (${tr("font_median_short")} ${fmt(cur, 1)})`
@@ -874,14 +894,14 @@
           + item("sw-min", "Minimum / Lesbar", "Mindestwert erfüllt (Stufen: alle Normen)")
           + item("sw-band", "Komfort / Empfohlen", "Im ISO-Komfortbereich ab 20′ H")
           + item("sw-reserve", "Mit Reserve", "ISO & ANSI/HFES Komfort ab 22′ H (Legge: ältere Augen ab 18′ x)")
-          + item("sw-pref", "Zielbereich", "Von ISO/HFES bevorzugter enger Bereich")
+          + item("sw-pref", "Zielbereich", "Bevorzugter Bereich (ISO/HFES) bzw. Max. Lesetempo + Dichte (Legge 12–15′ x)")
           + item("sw-cur", curWord, "Aktuell gewählte Schriftgröße")
         : item("sw-fail", "Too small", "Below minimum (tiers: below every standard)")
           + item("sw-partial", "Partial", "Some minimums met, not all yet")
           + item("sw-min", "Minimum / Legible", "Minimum met (tiers: all standards)")
           + item("sw-band", "Comfort / Rec.", "In ISO comfort range from 20′ H")
           + item("sw-reserve", "With reserve", "ISO & ANSI/HFES comfort from 22′ H (Legge: older eyes from 18′ x)")
-          + item("sw-pref", "Target band", "Preferred range highlighted by ISO/HFES")
+          + item("sw-pref", "Target band", "Preferred range (ISO/HFES) or peak reading speed + density (Legge 12–15′ x)")
           + item("sw-cur", curWord, "Currently selected font size");
     }
 
