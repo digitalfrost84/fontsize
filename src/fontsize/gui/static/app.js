@@ -713,8 +713,7 @@
       { name: "ANSI/HFES 100", ref: de ? "Versalhöhe" : "cap height", min: H(16), band: [H(22), H(30)],
         minLabel: "16′ H", bandLabel: "22–30′ H" },
       { name: "Legge & Bigelow", ref: de ? "x-Höhe" : "x-height", min: 12.0, band: [18.0, null],
-        minLabel: "CPS 12′", bandLabel: de ? "Ältere Augen 18′" : "Older eyes 18′",
-        speedBand: [12.0, 15.0], speedLabel: de ? "Max. Tempo 12–15′" : "Peak speed 12–15′" },
+        minLabel: "CPS 12′", bandLabel: de ? "Ältere Augen 18′" : "Older eyes 18′" },
     ];
 
     const ptPerArc = res.pt_ui / res.x_angle_arcmin;
@@ -823,20 +822,11 @@
         out += `<rect x="${xB0}" y="${by}" width="${Math.max(2, xEnd - xB0)}" height="${barH}" fill="var(--ok)" opacity="${bandOp}" />`;
         if (r.band[1]) out += `<rect x="${xB0}" y="${by}" width="${Math.max(2, xB1 - xB0)}" height="${barH}" fill="none" stroke="var(--ok)" stroke-width="1.75" />`;
       }
-      if (r.speedBand) {
-        const xs0 = X(pt(r.speedBand[0]));
-        const xs1 = X(pt(r.speedBand[1]));
-        out += `<rect x="${xs0}" y="${by}" width="${Math.max(2, xs1 - xs0)}" height="${barH}" fill="none" stroke="var(--ok)" stroke-width="1.75" />`;
-      }
       out += `<line x1="${xMin}" y1="${by - 2.5}" x2="${xMin}" y2="${by + barH + 2.5}" stroke="var(--ink-muted)" stroke-width="1.4" />`;
       out += `<circle cx="${xc}" cy="${by + barH / 2}" r="4.2" fill="var(--${status === "warn" ? "warn" : status})" stroke="var(--bg-surface)" stroke-width="1.5" />`;
       if (!compact) {
         const t1 = `${fmt(pt(r.min), 1)}`;
         out += `<text x="${xMin}" y="${by + barH + 12}" text-anchor="middle" font-family="Consolas, monospace" font-size="9" fill="var(--ink-subtle)">${t1}</text>`;
-        if (r.speedBand && r.speedLabel) {
-          const sx = (X(pt(r.speedBand[0])) + X(pt(r.speedBand[1]))) / 2;
-          out += `<text x="${sx}" y="${by - 3}" text-anchor="middle" font-size="9" fill="var(--ok)">${r.speedLabel}</text>`;
-        }
         if (r.band && r.bandLabel) {
           const bx = r.band[1] ? (xB0 + xB1) / 2 : xB0 + 4;
           out += `<text x="${bx}" y="${by - 3}" text-anchor="${r.band[1] ? "middle" : "start"}" font-size="9" fill="var(--ok)">${r.bandLabel}</text>`;
@@ -894,14 +884,14 @@
           + item("sw-min", "Minimum / Lesbar", "Mindestwert erfüllt (Stufen: alle Normen)")
           + item("sw-band", "Komfort / Empfohlen", "Im ISO-Komfortbereich ab 20′ H")
           + item("sw-reserve", "Mit Reserve", "ISO & ANSI/HFES Komfort ab 22′ H (Legge: ältere Augen ab 18′ x)")
-          + item("sw-pref", "Zielbereich", "Bevorzugter Bereich (ISO/HFES) bzw. Max. Lesetempo + Dichte (Legge 12–15′ x)")
+          + item("sw-pref", "Zielbereich", "Von ISO/HFES bevorzugter enger Bereich")
           + item("sw-cur", curWord, "Aktuell gewählte Schriftgröße")
         : item("sw-fail", "Too small", "Below minimum (tiers: below every standard)")
           + item("sw-partial", "Partial", "Some minimums met, not all yet")
           + item("sw-min", "Minimum / Legible", "Minimum met (tiers: all standards)")
           + item("sw-band", "Comfort / Rec.", "In ISO comfort range from 20′ H")
           + item("sw-reserve", "With reserve", "ISO & ANSI/HFES comfort from 22′ H (Legge: older eyes from 18′ x)")
-          + item("sw-pref", "Target band", "Preferred range (ISO/HFES) or peak reading speed + density (Legge 12–15′ x)")
+          + item("sw-pref", "Target band", "Narrow preferred range highlighted by ISO/HFES")
           + item("sw-cur", curWord, "Currently selected font size");
     }
 
